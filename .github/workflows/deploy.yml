@@ -1,0 +1,89 @@
+name: Publicar en producción
+
+# Solo a mano: Actions, "Publicar en producción", Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "Qué hacer"
+        type: choice
+        options:
+          - Solo revisar
+          - Publicar
+        default: Solo revisar
+
+permissions:
+  contents: read
+
+concurrency:
+  group: produccion
+  cancel-in-progress: false
+
+jobs:
+  produccion:
+    # Nunca desde otra rama: se publica lo que ya está en main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Compilar sin publicar
+        run: npx wrangler deploy --dry-run
+
+      - name: Revisar cuenta, base y migraciones
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+        run: node scripts/check-production.mjs
+
+      - name: Cuenta de Cloudflare
+        run: |
+          id=$(sed -n 's/^CLOUDFLARE_ACCOUNT_ID = "\(.*\)"/\1/p' wrangler.toml)
+          echo "CLOUDFLARE_ACCOUNT_ID=$id" >> "$GITHUB_ENV"
+
+      - name: Punto de restauración de la base
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+        run: npx wrangler d1 time-travel info radamantis
+
+      - name: Aplicar migraciones
+        if: inputs.accion == 'Publicar'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+        run: npx wrangler d1 migrations apply radamantis --remote
+
+      - name: Publicar
+        if: inputs.accion == 'Publicar'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+        run: npx wrangler deploy
+
+      - name: Comprobar que responde
+        if: inputs.accion == 'Publicar'
+        run: |
+          url=https://radamantis.latinosworkflowmxag.workers.dev
+          for path in /health /console /admin /crm/crm.js; do
+            curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 --output /dev/null "$url$path"
+            echo "✓ $path"
+          done
+
+      - name: Resumen
+        if: always()
+        env:
+          ACCION: ${{ inputs.accion }}
+          ESTADO: ${{ job.status }}
+        run: |
+          if [ "$ESTADO" != "success" ]; then
+            echo "**No terminó.** Abre el paso marcado en rojo para ver el motivo." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$ACCION" = "Publicar" ]; then
+            echo "**Publicado** y respondiendo." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "**Todo listo para publicar.** No se cambió nada en producción." >> "$GITHUB_STEP_SUMMARY"
+          fi

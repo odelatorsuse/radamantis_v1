@@ -12,6 +12,8 @@ import { CONSOLE_HTML } from "./client/consoleHtml";
 import { setAlertChatId } from "./client/repository";
 import { clientApp } from "./client/routes";
 import { runColdLeadSweep } from "./coldLeads";
+import { crmTick } from "./crm/tick";
+import { enqueueDateFlows } from "./crm/triggers";
 import { runDailyReportSweep } from "./dailyReport";
 import { runAutoResumeSweep } from "./handoffAutoResume";
 import { describeImage, transcribeVoice } from "./media";
@@ -22,9 +24,10 @@ import { padelScreenApp } from "./padelScreen";
 import { PADEL_POSTER_HTML } from "./padelPosterHtml";
 import { PADEL_SCREEN_HTML } from "./padelScreenHtml";
 import { PADEL_VICTORIAS_HTML } from "./padelVictoriesHtml";
-import { downloadTelegramFile, extractIncomingMessage, sendTelegramMessage } from "./telegram";
+import { answerTelegramCallback, downloadTelegramFile, extractIncomingMessage, sendTelegramMessage } from "./telegram";
 import { getChannelExternalId, getTenantSettings, resolveTenant, resolveTenantByRouteKey } from "./tenants";
 import { logUsage } from "./usage";
+import { verifyOAuthState } from "./session";
 import { WIDGET_JS, widgetApp } from "./widget";
 
 interface Env {
@@ -37,6 +40,7 @@ interface Env {
   GOOGLE_OAUTH_CLIENT_ID: string;
   GOOGLE_OAUTH_CLIENT_SECRET: string;
   CLIENT_SESSION_SECRET: string;
+  ADMIN_SESSION_SECRET: string;
 }
 
 const app = new Hono<{ Bindings: Env }>();
@@ -88,19 +92,23 @@ app.get("/pantalla/:tenantId/:tournamentId", (c) => c.html(PADEL_SCREEN_HTML));
 // "general" y cuál la específica.
 app.get("/pantalla/:tenantId", (c) => c.html(PADEL_POSTER_HTML));
 
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
 // Etapa 10 (Fase A): callback público de OAuth de Google — Google redirige
-// el navegador aquí directo (sin nuestro Bearer token), con ?state=tenantId.
+// el navegador aquí directo (sin nuestro Bearer token), con el state firmado.
 app.get("/oauth/google/callback", async (c) => {
   const code = c.req.query("code");
-  const tenantId = c.req.query("state");
+  const state = c.req.query("state");
   const error = c.req.query("error");
 
   if (error) {
-    return c.html(`<p>Autorización cancelada o rechazada: ${error}. Puedes cerrar esta pestaña.</p>`);
+    return c.html(`<p>Autorización cancelada o rechazada: ${escapeHtml(error)}. Puedes cerrar esta pestaña.</p>`);
   }
-  if (!code || !tenantId) {
+  if (!code || !state) {
     return c.text("Faltan parámetros code/state en el callback de Google", 400);
   }
+  const tenantId = await verifyOAuthState(c.env.ADMIN_SESSION_SECRET, state);
+  if (!tenantId) return c.text("El enlace de conexión venció. Vuelve al panel y presiona Conectar otra vez.", 400);
 
   const origin = new URL(c.req.url).origin;
   const redirectUri = `${origin}/oauth/google/callback`;
@@ -121,27 +129,29 @@ app.get("/oauth/google/callback", async (c) => {
     });
     return c.html("<p>Calendario conectado correctamente. Puedes cerrar esta pestaña y volver al panel.</p>");
   } catch (err) {
-    return c.html(`<p>Error al conectar el calendario: ${(err as Error).message}</p>`, 500);
+    return c.html(`<p>Error al conectar el calendario: ${escapeHtml((err as Error).message)}</p>`, 500);
   }
 });
 
 // Agencia (conectores Facebook/Instagram, autoservicio real): callback
 // público del "Conectar con Facebook" — Meta redirige el navegador aquí
-// directo (sin nuestro Bearer token), con ?state=tenantId, igual que el
+// directo (sin nuestro Bearer token), con el state firmado, igual que el
 // callback de Google Calendar arriba. Detecta automáticamente la Página
 // (la primera, si administra varias) y su Instagram vinculado, sin que el
 // dueño del negocio tenga que buscar ningún ID a mano.
 app.get("/oauth/facebook/callback", async (c) => {
   const code = c.req.query("code");
-  const tenantId = c.req.query("state");
+  const state = c.req.query("state");
   const error = c.req.query("error");
 
   if (error) {
-    return c.html(`<p>Autorización cancelada o rechazada: ${error}. Puedes cerrar esta pestaña.</p>`);
+    return c.html(`<p>Autorización cancelada o rechazada: ${escapeHtml(error)}. Puedes cerrar esta pestaña.</p>`);
   }
-  if (!code || !tenantId) {
+  if (!code || !state) {
     return c.text("Faltan parámetros code/state en el callback de Facebook", 400);
   }
+  const tenantId = await verifyOAuthState(c.env.ADMIN_SESSION_SECRET, state);
+  if (!tenantId) return c.text("El enlace de conexión venció. Vuelve al panel y presiona Conectar otra vez.", 400);
 
   const origin = new URL(c.req.url).origin;
   const redirectUri = `${origin}/oauth/facebook/callback`;
@@ -174,9 +184,9 @@ app.get("/oauth/facebook/callback", async (c) => {
       summary += ` (Administras ${pages.length} Páginas — se conectó "${page.pageName}" por ser la primera; avísale a Oscar si necesitas otra.)`;
     }
 
-    return c.html(`<p>${summary} Puedes cerrar esta pestaña y volver al panel.</p>`);
+    return c.html(`<p>${escapeHtml(summary)} Puedes cerrar esta pestaña y volver al panel.</p>`);
   } catch (err) {
-    return c.html(`<p>Error al conectar Facebook/Instagram: ${(err as Error).message}</p>`, 500);
+    return c.html(`<p>Error al conectar Facebook/Instagram: ${escapeHtml((err as Error).message)}</p>`, 500);
   }
 });
 
@@ -202,6 +212,8 @@ app.post("/webhook/telegram/:botToken", async (c) => {
     // Telegram reintenta si no responde 200, aunque el update no traiga texto.
     return c.text("ok");
   }
+
+  if (incoming.callbackId) await answerTelegramCallback(botToken, incoming.callbackId);
 
   // Etapa 10 (superpower "Oído y vista"): voz e imágenes se convierten a
   // texto ANTES de todo lo demás (incluida la detección del código de
@@ -289,6 +301,8 @@ app.post("/webhook/telegram/:botToken", async (c) => {
       verticalId,
       bufferSeconds: TELEGRAM_BUFFER_SECONDS,
       senderId: String(incoming.senderId),
+      payload: incoming.payload,
+      profileName: incoming.profileName,
     }),
   });
   const { replyText } = await agentRes.json<{ replyText: string | null }>();
@@ -344,13 +358,19 @@ app.post("/webhook/meta", async (c) => {
   // payload según el "object" que Meta manda (confirmado contra la
   // documentación real: "whatsapp_business_account" vs "page"/"instagram").
   let channel: string | null = null;
-  let messages: { routeKeyValue: string; senderId: string; text: string }[] = [];
+  let messages: { routeKeyValue: string; senderId: string; text: string; payload?: string; profileName?: string }[] = [];
   if (body.object === "instagram" || body.object === "page") {
     channel = body.object === "instagram" ? "instagram" : "facebook";
-    messages = parseMetaWebhookMessages(body, body.object).map((m) => ({ routeKeyValue: m.pageId, senderId: m.senderId, text: m.text }));
+    messages = parseMetaWebhookMessages(body, body.object).map((m) => ({ routeKeyValue: m.pageId, senderId: m.senderId, text: m.text, payload: m.payload }));
   } else if (body.object === "whatsapp_business_account") {
     channel = "whatsapp";
-    messages = parseWhatsAppWebhookMessages(body).map((m) => ({ routeKeyValue: m.phoneNumberId, senderId: m.senderId, text: m.text }));
+    messages = parseWhatsAppWebhookMessages(body).map((m) => ({
+      routeKeyValue: m.phoneNumberId,
+      senderId: m.senderId,
+      text: m.text,
+      payload: m.payload,
+      profileName: m.profileName,
+    }));
   }
   if (!channel) return c.text("ok");
 
@@ -367,7 +387,7 @@ app.post("/webhook/meta", async (c) => {
     const agentRes = await stub.fetch("https://agent/reply", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tenantId, channel, chatId, userText: msg.text, verticalId }),
+      body: JSON.stringify({ tenantId, channel, chatId, userText: msg.text, verticalId, payload: msg.payload, profileName: msg.profileName }),
     });
     const { replyText } = await agentRes.json<{ replyText: string | null }>();
     if (replyText) {
@@ -394,7 +414,13 @@ export default {
   // "Reenganche de leads fríos"): mismo Cron Trigger (wrangler.toml) corre
   // los tres barridos — cada uno hace su propio chequeo de "¿me toca hacer
   // algo ahora?" y es barato si no.
-  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+  async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    // Cada minuto: flujos en espera, recordatorios de cita y difusiones.
+    if (event.cron === "* * * * *") {
+      ctx.waitUntil(crmTick(env.DB));
+      return;
+    }
+    ctx.waitUntil(enqueueDateFlows(env.DB));
     ctx.waitUntil(runNoShowSweep(env.DB));
     ctx.waitUntil(runDailyReportSweep(env.DB));
     ctx.waitUntil(runColdLeadSweep(env.DB));

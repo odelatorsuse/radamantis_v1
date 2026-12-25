@@ -46,6 +46,11 @@ compatibility_date = "2026-08-01"
 [vars]
 CLOUDFLARE_ACCOUNT_ID = "cfc24686341fce4a626f661c6a265402"
 
+# CRM: interfaz de la consola (public/crm/) como archivos reales. Lo que no
+# existe ahí sigue llegando al Worker.
+[assets]
+directory = "./public"
+
 # Etapa 2-4 — D1: usage_log (costos), messages (memoria) y tenants/channel_bindings (D2/D3).
 [[d1_databases]]
 binding = "DB"
@@ -72,7 +77,9 @@ index_name = "radamantis-kb"
 # vencidas sin seguimiento (src/noShowSweep.ts). También se puede disparar
 # a mano vía POST /api/admin/no-show-sweep para probar sin esperar al cron.
 [triggers]
-crons = ["*/30 * * * *"]
+# El de cada minuto es del CRM: flujos en espera, recordatorios y difusiones
+# (src/crm/tick.ts). El texto debe coincidir con el que compara src/index.ts.
+crons = ["*/30 * * * *", "* * * * *"]
 
 # Etapa 5 en adelante (requiere habilitar R2 desde el Cloudflare Dashboard
 # primero — intentado 2026-09-05 para la subida real de logo en White-label,

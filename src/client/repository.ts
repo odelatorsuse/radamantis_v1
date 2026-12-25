@@ -152,6 +152,8 @@ export interface AppointmentSummary {
   attendeeContact: string;
   attended: number | null;
   staffMember: string | null;
+  confirmedAt: string | null;
+  rescheduleRequestedAt: string | null;
 }
 
 type AppointmentRow = {
@@ -163,6 +165,8 @@ type AppointmentRow = {
   attendee_contact: string;
   attended: number | null;
   staff_member: string | null;
+  confirmed_at: string | null;
+  reschedule_requested_at: string | null;
 };
 
 function mapAppointmentRow(r: AppointmentRow): AppointmentSummary {
@@ -175,6 +179,8 @@ function mapAppointmentRow(r: AppointmentRow): AppointmentSummary {
     attendeeContact: r.attendee_contact,
     attended: r.attended,
     staffMember: r.staff_member,
+    confirmedAt: r.confirmed_at ?? null,
+    rescheduleRequestedAt: r.reschedule_requested_at ?? null,
   };
 }
 
@@ -183,7 +189,7 @@ async function queryAppointments(db: D1Database, tenantId: string, when: "upcomi
   const order = when === "upcoming" ? "ASC" : "DESC";
   const { results } = await db
     .prepare(
-      `SELECT id, start_utc, end_utc, summary, attendee_name, attendee_contact, attended, staff_member
+      `SELECT id, start_utc, end_utc, summary, attendee_name, attendee_contact, attended, staff_member, confirmed_at, reschedule_requested_at
        FROM appointments
        WHERE tenant_id = ? AND end_utc ${comparison} datetime('now')
        ORDER BY start_utc ${order}
@@ -208,7 +214,7 @@ export const getPastAppointments = (db: D1Database, tenantId: string) => queryAp
 export async function getAppointmentsForCurrentMonth(db: D1Database, tenantId: string): Promise<AppointmentSummary[]> {
   const { results } = await db
     .prepare(
-      `SELECT id, start_utc, end_utc, summary, attendee_name, attendee_contact, attended, staff_member
+      `SELECT id, start_utc, end_utc, summary, attendee_name, attendee_contact, attended, staff_member, confirmed_at, reschedule_requested_at
        FROM appointments
        WHERE tenant_id = ? AND strftime('%Y-%m', start_utc) = strftime('%Y-%m', 'now')
        ORDER BY start_utc ASC
@@ -247,6 +253,10 @@ export interface ConversationSummary {
   lastMessage: string;
   messageCount: number;
   paused: boolean;
+  contactId: number | null;
+  name: string | null;
+  // El último mensaje es del cliente y nadie lo ha contestado.
+  unanswered: boolean;
 }
 
 export async function listConversations(db: D1Database, tenantId: string): Promise<ConversationSummary[]> {
@@ -254,15 +264,18 @@ export async function listConversations(db: D1Database, tenantId: string): Promi
     .prepare(
       `SELECT m.channel, m.chat_id, MAX(m.created_at) AS last_message_at, COUNT(*) AS message_count,
          (SELECT content FROM messages m2 WHERE m2.tenant_id = m.tenant_id AND m2.channel = m.channel AND m2.chat_id = m.chat_id ORDER BY m2.id DESC LIMIT 1) AS last_message,
-         (SELECT id FROM handoffs h WHERE h.tenant_id = m.tenant_id AND h.channel = m.channel AND h.chat_id = m.chat_id AND h.resolved_at IS NULL LIMIT 1) AS open_handoff_id
+         (SELECT id FROM handoffs h WHERE h.tenant_id = m.tenant_id AND h.channel = m.channel AND h.chat_id = m.chat_id AND h.resolved_at IS NULL LIMIT 1) AS open_handoff_id,
+         (SELECT role FROM messages m3 WHERE m3.tenant_id = m.tenant_id AND m3.channel = m.channel AND m3.chat_id = m.chat_id ORDER BY m3.id DESC LIMIT 1) AS last_role,
+         (SELECT id FROM contacts c WHERE c.tenant_id = m.tenant_id AND c.channel = m.channel AND c.chat_id = m.chat_id) AS contact_id,
+         (SELECT name FROM contacts c WHERE c.tenant_id = m.tenant_id AND c.channel = m.channel AND c.chat_id = m.chat_id) AS contact_name
        FROM messages m
-       WHERE m.tenant_id = ?
+       WHERE m.tenant_id = ? AND m.channel <> 'debug'
        GROUP BY m.channel, m.chat_id
        ORDER BY last_message_at DESC
        LIMIT 200`,
     )
     .bind(tenantId)
-    .all<{ channel: string; chat_id: string; last_message_at: string; message_count: number; last_message: string; open_handoff_id: number | null }>();
+    .all<{ channel: string; chat_id: string; last_message_at: string; message_count: number; last_message: string; open_handoff_id: number | null; last_role: string; contact_id: number | null; contact_name: string | null }>();
 
   return results.map((r) => ({
     channel: r.channel,
@@ -271,6 +284,9 @@ export async function listConversations(db: D1Database, tenantId: string): Promi
     lastMessage: r.last_message,
     messageCount: r.message_count,
     paused: r.open_handoff_id !== null,
+    contactId: r.contact_id ?? null,
+    name: r.contact_name ?? null,
+    unanswered: r.last_role === "user",
   }));
 }
 

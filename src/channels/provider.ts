@@ -12,10 +12,28 @@ export interface WebhookRegistrationResult {
   error?: string;
 }
 
+export interface ChannelButton {
+  id: string;
+  title: string;
+}
+
+export interface ChannelTemplate {
+  name: string;
+  language: string;
+  params: string[];
+}
+
 export interface ChannelProvider {
   readonly channel: string;
   readonly displayName: string;
+  // true = no hay forma de iniciar un mensaje hacia el cliente; la respuesta
+  // viaja en la misma petición HTTP (widget de sitio web).
+  readonly synchronous?: boolean;
   sendMessage(externalId: string, chatId: string, text: string): Promise<void>;
+  // CRM: opciones que el cliente toca. Sin esto se mandan como lista numerada.
+  sendButtons?(externalId: string, chatId: string, text: string, buttons: ChannelButton[]): Promise<void>;
+  // CRM: plantilla aprobada, para escribir fuera de la ventana de 24 h.
+  sendTemplate?(externalId: string, chatId: string, template: ChannelTemplate): Promise<void>;
   // Opcional (Agencia, Fase 2b: catálogo con fotos): no todos los canales
   // pueden mandar una imagen por URL de la misma forma — el widget de
   // sitio web (síncrono, sin push) no lo implementa por ahora, mismo

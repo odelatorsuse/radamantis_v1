@@ -1,5 +1,6 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import type { AdminRole } from "./session";
+import { createOAuthState } from "../session";
 import { createAdminSessionToken, verifyAdminSessionToken } from "./session";
 import { createAdminUser, deleteAdminUser, getAdminUserByEmail, listAdminUsers, setAdminUserPassword } from "./team";
 import { DEFAULT_BUSINESS_HOURS, type WeeklyBusinessHours } from "../calendar/businessHours";
@@ -27,7 +28,7 @@ import { MIN_RELEVANCE_SCORE } from "../prompts";
 import { ingestKbDocs, listKbDocuments, type KbDocInput } from "../rag/kb";
 import { getTenantSettings, upsertTenantSettings } from "../tenants";
 import { getToolCallCounts30d } from "../toolCalls";
-import { getVerticalTemplate, listVerticalTemplates } from "../verticals/registry";
+import { FOCUS_VERTICALS, getVerticalTemplate, listVerticalTemplates } from "../verticals/registry";
 import {
   addChannelBinding,
   createTenant,
@@ -333,10 +334,10 @@ adminApp.get("/tenants/:id/calendar", async (c) => {
   });
 });
 
-adminApp.get("/tenants/:id/calendar/connect-url", (c) => {
+adminApp.get("/tenants/:id/calendar/connect-url", async (c) => {
   const origin = new URL(c.req.url).origin;
   const redirectUri = `${origin}/oauth/google/callback`;
-  const url = buildGoogleAuthUrl(c.env.GOOGLE_OAUTH_CLIENT_ID, redirectUri, c.req.param("id"));
+  const url = buildGoogleAuthUrl(c.env.GOOGLE_OAUTH_CLIENT_ID, redirectUri, await createOAuthState(c.env.ADMIN_SESSION_SECRET, c.req.param("id")));
   return c.json({ url });
 });
 
@@ -360,7 +361,7 @@ adminApp.get("/tenants/:id/channels/meta/connect-url", async (c) => {
   }
   const origin = new URL(c.req.url).origin;
   const redirectUri = `${origin}/oauth/facebook/callback`;
-  const url = buildFacebookAuthUrl(settings.metaAppId, redirectUri, c.req.param("id"));
+  const url = buildFacebookAuthUrl(settings.metaAppId, redirectUri, await createOAuthState(c.env.ADMIN_SESSION_SECRET, c.req.param("id")));
   return c.json({ url });
 });
 
@@ -443,7 +444,10 @@ adminApp.get("/verticals", (c) => {
     displayName: v.displayName,
     toolsEnabled: v.toolsEnabled,
     kbSchema: v.kbSchema,
+    focus: FOCUS_VERTICALS.includes(v.verticalId),
   }));
+  const rank = (id: string) => (FOCUS_VERTICALS.includes(id) ? FOCUS_VERTICALS.indexOf(id) : FOCUS_VERTICALS.length);
+  verticals.sort((a, b) => rank(a.verticalId) - rank(b.verticalId));
   return c.json({ verticals });
 });
 

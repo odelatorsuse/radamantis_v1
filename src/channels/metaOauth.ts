@@ -18,11 +18,11 @@
 const GRAPH_API_VERSION = "v21.0";
 const OAUTH_SCOPES = ["pages_show_list", "pages_messaging", "pages_manage_metadata", "instagram_basic", "instagram_manage_messages"].join(",");
 
-export function buildFacebookAuthUrl(appId: string, redirectUri: string, tenantId: string): string {
+export function buildFacebookAuthUrl(appId: string, redirectUri: string, state: string): string {
   const params = new URLSearchParams({
     client_id: appId,
     redirect_uri: redirectUri,
-    state: tenantId,
+    state,
     scope: OAUTH_SCOPES,
     response_type: "code",
   });

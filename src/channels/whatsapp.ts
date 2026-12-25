@@ -1,4 +1,4 @@
-import { sendWhatsAppMessage, sendWhatsAppPhoto, subscribeWabaToApp } from "./meta";
+import { sendWhatsAppButtons, sendWhatsAppMessage, sendWhatsAppPhoto, sendWhatsAppTemplate, subscribeWabaToApp } from "./meta";
 import type { ChannelProvider, WebhookRegistrationResult } from "./provider";
 
 // Backlog de Agencia (WhatsApp, "listo para todos los tipos de clientes, no
@@ -37,6 +37,14 @@ export const whatsappChannelProvider: ChannelProvider = {
   async sendMessage(externalId, chatId, text) {
     const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);
     await sendWhatsAppMessage(phoneNumberId, accessToken, chatId, text);
+  },
+  async sendButtons(externalId, chatId, text, buttons) {
+    const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);
+    await sendWhatsAppButtons(phoneNumberId, accessToken, chatId, text, buttons);
+  },
+  async sendTemplate(externalId, chatId, template) {
+    const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);
+    await sendWhatsAppTemplate(phoneNumberId, accessToken, chatId, template);
   },
   async sendPhoto(externalId, chatId, photoUrl, caption) {
     const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);

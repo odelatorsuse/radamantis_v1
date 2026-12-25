@@ -13,6 +13,7 @@ import type { ChannelProvider } from "./provider";
 export const webChannelProvider: ChannelProvider = {
   channel: "web",
   displayName: "Sitio web",
+  synchronous: true,
   async sendMessage(): Promise<void> {
     // no-op — ver comentario arriba.
   },

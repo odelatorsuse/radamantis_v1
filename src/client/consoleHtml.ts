@@ -59,7 +59,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   body { margin: 0; background: var(--bg); color: var(--text); font-family: "Inter", sans-serif; font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; min-height: 100vh; }
   h1, h2, h3 { font-family: "Space Grotesk", sans-serif; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
   button { font-family: inherit; cursor: pointer; }
-  input { font-family: inherit; }
+  input, textarea, select { font-family: inherit; }
   svg { display: block; }
   ::placeholder { color: var(--text-muted); opacity: 0.65; }
   :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(34,211,238,0.16); border-radius: 4px; }
@@ -238,7 +238,8 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   .msg .meta { font-size: 0.68rem; opacity: 0.75; margin-top: 4px; }
 
   @media (max-width: 800px) {
-    .shell { grid-template-columns: 1fr; }
+    .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .topbar { flex-wrap: wrap; }
     .sidebar { flex-direction: row; align-items: center; overflow-x: auto; overflow-y: visible; height: auto; top: 0; z-index: 10; gap: 10px; padding: 12px 14px; border-right: none; border-bottom: 1px solid var(--border); }
     .sidebar .brand, .sidebar .tenant-name, .nav-section { display: none; }
     .nav-item { width: auto; white-space: nowrap; margin-bottom: 0; }
@@ -247,6 +248,8 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     .conv-layout { grid-template-columns: 1fr; }
   }
 </style>
+<link rel="stylesheet" href="/crm/crm.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem("radamantisTheme") || "dark";</script>
 </head>
 <body>
 
@@ -271,25 +274,41 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 <div class="shell" id="shell">
   <aside class="sidebar">
     <div class="brand" id="sidebarBrand"><span class="dot"></span><span>Radamantis</span></div>
-    <div class="tenant-name" id="tenantNameLabel"></div>
-    <div class="nav-section">Actividad</div>
-    <button class="nav-item active" data-tab="resumen">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>
-      Resumen
+    <div class="nav-section">Clientes</div>
+    <button class="nav-item active" data-tab="inicio">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+      Inicio
+    </button>
+    <button class="nav-item" data-tab="bandeja">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H8l-4 4V5z"/></svg>
+      Bandeja<span class="count" id="navInboxCount"></span>
+    </button>
+    <button class="nav-item" data-tab="contactos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/></svg>
+      Contactos
+    </button>
+    <button class="nav-item" data-tab="embudo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg>
+      Embudo
     </button>
     <button class="nav-item" data-tab="citas">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
       Citas
     </button>
-    <button class="nav-item" data-tab="clientes">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/></svg>
-      Clientes
+    <div class="nav-section">Crecer</div>
+    <button class="nav-item" data-tab="automatizacion">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 9v5a4 4 0 0 0 4 4H14"/></svg>
+      Automatización
     </button>
-    <button class="nav-item" data-tab="conversaciones">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H8l-4 4V5z"/></svg>
-      Conversaciones
+    <button class="nav-item" data-tab="difusiones">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 10v4h3l8 5V5L7 10H4zM18.5 9a4 4 0 0 1 0 6"/></svg>
+      Difusiones
     </button>
-    <div class="nav-section">Contenido</div>
+    <button class="nav-item" data-tab="torneos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="10" height="13" rx="5"/><path d="M11 15v3M8 21h6"/><circle cx="19" cy="19" r="2.2"/></svg>
+      Torneos
+    </button>
+    <div class="nav-section">Tu asistente</div>
     <button class="nav-item" data-tab="conocimiento">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
       Conocimiento
@@ -298,83 +317,48 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8h12l-1 12a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
       Catálogo
     </button>
-    <button class="nav-item" data-tab="torneos">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="10" height="13" rx="5"/><path d="M11 15v3M8 21h6"/><circle cx="19" cy="19" r="2.2"/></svg>
-      Torneos
+    <button class="nav-item" data-tab="mejoras">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+      Sin respuesta
     </button>
     <div class="nav-section">Configuración</div>
     <button class="nav-item" data-tab="salud">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h4l2-7 4 14 2-7h4"/></svg>
-      Salud
-    </button>
-    <button class="nav-item" data-tab="mejoras">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
-      Mejoras
+      Ajustes
     </button>
     <button class="nav-item" data-tab="marca">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
       Mi marca
     </button>
     <div class="sidebar-footer">
+      <button class="btn-secondary" id="themeBtn" style="width:100%;margin-bottom:8px;"></button>
       <button class="btn-secondary" id="logoutBtn" style="width:100%;">Cerrar sesión</button>
     </div>
   </aside>
 
   <main class="main">
 
-    <section class="tab-view active" id="tab-resumen">
-      <h1 class="page-title">Resumen de hoy</h1>
-      <p class="page-sub">Actividad de tu bot en las últimas 24 horas.</p>
-      <div class="metrics" id="todayMetrics"></div>
+    <section class="tab-view active" id="tab-inicio">
+      <h1 class="page-title">Inicio</h1>
+      <p class="page-sub">Cómo va tu negocio hoy.</p>
+      <div id="crm-inicio"></div>
       <div class="panel">
-        <h3>Actividad — últimos 7 días</h3>
+        <h3>Mensajes de los últimos 7 días</h3>
         <div class="chart" id="weekChart"></div>
         <div class="chart-legend">
-          <span><span class="legend-dot" style="background:var(--primary)"></span>Mensajes de clientes</span>
-          <span><span class="legend-dot" style="background:var(--accent)"></span>Respuestas del bot</span>
+          <span><span class="legend-dot" style="background:var(--primary)"></span>De clientes</span>
+          <span><span class="legend-dot" style="background:var(--accent)"></span>Tuyos y del asistente</span>
         </div>
       </div>
     </section>
 
-    <section class="tab-view" id="tab-citas">
-      <h1 class="page-title">Citas</h1>
-      <p class="page-sub">Próximas citas y las más recientes ya pasadas.</p>
-      <div class="panel">
-        <h3 id="currentMonthTitle">Este mes</h3>
-        <table id="currentMonthTable"><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Contacto</th><th>Motivo</th><th>Con</th><th>Estado</th></tr></thead><tbody></tbody></table>
-        <p class="empty" id="currentMonthEmpty" style="display:none;">Sin citas este mes.</p>
-      </div>
-      <div class="panel">
-        <h3>Próximas</h3>
-        <table id="upcomingTable"><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Contacto</th><th>Motivo</th><th>Con</th></tr></thead><tbody></tbody></table>
-        <p class="empty" id="upcomingEmpty" style="display:none;">No hay citas próximas.</p>
-      </div>
-      <div class="panel">
-        <h3>Recientes</h3>
-        <table id="pastTable"><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Contacto</th><th>Motivo</th><th>Con</th></tr></thead><tbody></tbody></table>
-        <p class="empty" id="pastEmpty" style="display:none;">Sin historial todavía.</p>
-      </div>
-    </section>
-
-    <section class="tab-view" id="tab-clientes">
-      <h1 class="page-title">Clientes</h1>
-      <p class="page-sub">Cada hilo de conversación es un cliente potencial — su nombre solo aparece si ya agendó una cita.</p>
-      <div class="panel">
-        <table id="clientsTable"><thead><tr><th>Cliente</th><th>Canal</th><th>Contacto</th><th>Mensajes</th><th>Última actividad</th></tr></thead><tbody></tbody></table>
-        <p class="empty" id="clientsEmpty" style="display:none;">Todavía no hay conversaciones.</p>
-      </div>
-    </section>
-
-    <section class="tab-view" id="tab-conversaciones">
-      <h1 class="page-title">Conversaciones</h1>
-      <p class="page-sub">Pausa una conversación para que el bot deje de responder y puedas tomarla tú directamente.</p>
-      <div class="conv-layout">
-        <div class="panel conv-list" id="conversationList"></div>
-        <div class="panel conv-detail" id="conversationDetail">
-          <p class="empty">Selecciona una conversación de la izquierda.</p>
-        </div>
-      </div>
-    </section>
+    <!-- Vistas del CRM: las pinta public/crm/crm.js y public/crm/flows.js -->
+    <section class="tab-view" id="tab-bandeja"><h1 class="page-title" style="margin-bottom:16px;">Bandeja</h1><div id="crm-bandeja"></div></section>
+    <section class="tab-view" id="tab-contactos"><div id="crm-contactos"></div></section>
+    <section class="tab-view" id="tab-embudo"><div id="crm-embudo"></div></section>
+    <section class="tab-view" id="tab-citas"><div id="crm-citas"></div></section>
+    <section class="tab-view" id="tab-automatizacion"><div id="crm-automatizacion"></div></section>
+    <section class="tab-view" id="tab-difusiones"><div id="crm-difusiones"></div></section>
 
     <section class="tab-view" id="tab-conocimiento">
       <div class="topbar" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
@@ -569,9 +553,11 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     </section>
 
     <section class="tab-view" id="tab-salud">
-      <h1 class="page-title">Salud</h1>
-      <p class="page-sub">Estado de conexión de tu bot — no es un monitoreo en vivo, es lo último que sabemos.</p>
+      <h1 class="page-title">Ajustes</h1>
+      <p class="page-sub">Conexiones, avisos y datos de tus contactos.</p>
       <div class="panel" id="healthPanel"></div>
+
+      <div class="panel" id="crm-campos"></div>
 
       <div class="panel">
         <h3>Alertas</h3>
@@ -631,7 +617,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     </section>
 
     <section class="tab-view" id="tab-mejoras">
-      <h1 class="page-title">Mejoras</h1>
+      <h1 class="page-title">Preguntas sin respuesta</h1>
       <p class="page-sub">Preguntas que tu bot no pudo responder con confianza — agrégalas a tu base de conocimiento. Nunca se agregan solas.</p>
       <div class="panel">
         <table id="kbGapsTable"><thead><tr><th>Pregunta</th><th>Fecha</th><th></th></tr></thead><tbody></tbody></table>
@@ -673,6 +659,8 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   </main>
 </div>
 
+<script src="/crm/crm.js"></script>
+<script src="/crm/flows.js"></script>
 <script>
 (function initParticleField() {
   var canvas = document.getElementById("bgCanvas");
@@ -742,7 +730,6 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 (function () {
   var STORAGE_KEY = "radamantisClientToken";
   var STORAGE_TENANT = "radamantisClientTenant";
-  var currentConversation = null;
 
   // Scroll-reveal: fade+rise cards into view as the operator scrolls a tab.
   // Force-reveals after a timeout so nothing stays invisible if
@@ -794,7 +781,6 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   function showApp() {
     document.getElementById("authGate").style.display = "none";
     document.getElementById("shell").style.display = "grid";
-    document.getElementById("tenantNameLabel").textContent = localStorage.getItem(STORAGE_TENANT) || "";
     loadAll();
   }
 
@@ -806,34 +792,30 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     return d.toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   }
 
-  function metricTile(value, label) {
-    var div = document.createElement("div");
-    div.className = "metric";
-    div.innerHTML = "<div class='value'>" + esc(value) + "</div><div class='label'>" + esc(label) + "</div>";
-    observeReveal(div);
-    return div;
-  }
-
   document.querySelectorAll(".panel").forEach(observeReveal);
 
+  function goTab(tab) {
+    document.querySelectorAll(".nav-item[data-tab]").forEach(function (b) { b.classList.toggle("active", b.dataset.tab === tab); });
+    document.querySelectorAll(".tab-view").forEach(function (v) { v.classList.toggle("active", v.id === "tab-" + tab); });
+    window.scrollTo(0, 0);
+    RadCRM.show(tab);
+  }
   document.querySelectorAll(".nav-item[data-tab]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      document.querySelectorAll(".nav-item[data-tab]").forEach(function (b) { b.classList.remove("active"); });
-      document.querySelectorAll(".tab-view").forEach(function (v) { v.classList.remove("active"); });
-      btn.classList.add("active");
-      document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
-    });
+    btn.addEventListener("click", function () { goTab(btn.dataset.tab); });
   });
 
-  function loadToday() {
-    api("/stats/today").then(function (data) {
-      var el = document.getElementById("todayMetrics");
-      el.innerHTML = "";
-      el.appendChild(metricTile(data.stats.messagesIn, "Mensajes recibidos hoy"));
-      el.appendChild(metricTile(data.stats.messagesOut, "Respuestas del bot hoy"));
-      el.appendChild(metricTile(data.stats.uniqueClients, "Clientes distintos hoy"));
-    });
+  // El tema oscuro es el de siempre; el claro es opcional y se recuerda por
+  // navegador.
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    document.getElementById("themeBtn").textContent = theme === "light" ? "Tema oscuro" : "Tema claro";
   }
+  document.getElementById("themeBtn").addEventListener("click", function () {
+    var next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    localStorage.setItem("radamantisTheme", next);
+    applyTheme(next);
+  });
+  applyTheme(document.documentElement.dataset.theme);
 
   function loadWeek() {
     api("/stats/week").then(function (data) {
@@ -865,76 +847,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     });
   }
 
-  function appointmentRow(a) {
-    var dt = new Date(a.startUtc);
-    var tr = document.createElement("tr");
-    tr.innerHTML =
-      "<td>" + esc(dt.toLocaleDateString("es-MX", { day: "2-digit", month: "short" })) + "</td>" +
-      "<td>" + esc(dt.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })) + "</td>" +
-      "<td>" + esc(a.attendeeName) + "</td>" +
-      "<td class='mono'>" + esc(a.attendeeContact) + "</td>" +
-      "<td>" + esc(a.summary) + "</td>" +
-      "<td>" + esc(a.staffMember || "—") + "</td>";
-    return tr;
-  }
-
-  function appointmentStatusBadge(attended) {
-    if (attended === 1) return "<span class='badge active'>Asistió</span>";
-    if (attended === 0) return "<span class='badge paused'>No asistió</span>";
-    return "<span class='badge muted'>Pendiente</span>";
-  }
-
-  function appointmentRowWithStatus(a) {
-    var tr = appointmentRow(a);
-    var td = document.createElement("td");
-    td.innerHTML = appointmentStatusBadge(a.attended);
-    tr.appendChild(td);
-    return tr;
-  }
-
-  function loadAppointments() {
-    api("/appointments").then(function (data) {
-      document.getElementById("currentMonthTitle").textContent =
-        "Este mes — " + new Date().toLocaleDateString("es-MX", { month: "long", year: "numeric" });
-      var monthBody = document.querySelector("#currentMonthTable tbody");
-      monthBody.innerHTML = "";
-      data.currentMonth.forEach(function (a) { monthBody.appendChild(appointmentRowWithStatus(a)); });
-      document.getElementById("currentMonthEmpty").style.display = data.currentMonth.length ? "none" : "block";
-
-      var upcomingBody = document.querySelector("#upcomingTable tbody");
-      upcomingBody.innerHTML = "";
-      data.upcoming.forEach(function (a) { upcomingBody.appendChild(appointmentRow(a)); });
-      document.getElementById("upcomingEmpty").style.display = data.upcoming.length ? "none" : "block";
-
-      var pastBody = document.querySelector("#pastTable tbody");
-      pastBody.innerHTML = "";
-      data.past.slice(0, 20).forEach(function (a) { pastBody.appendChild(appointmentRow(a)); });
-      document.getElementById("pastEmpty").style.display = data.past.length ? "none" : "block";
-    });
-  }
-
-  function loadClients() {
-    api("/clients").then(function (data) {
-      var body = document.querySelector("#clientsTable tbody");
-      body.innerHTML = "";
-      data.clients.forEach(function (cl) {
-        var tr = document.createElement("tr");
-        tr.innerHTML =
-          "<td>" + esc(cl.attendeeName || ("Cliente #" + cl.chatId)) + "</td>" +
-          "<td>" + esc(cl.channel) + "</td>" +
-          "<td class='mono'>" + esc(cl.attendeeContact || "—") + "</td>" +
-          "<td>" + esc(cl.messageCount) + "</td>" +
-          "<td>" + esc(formatDateTime(cl.lastSeen)) + "</td>";
-        body.appendChild(tr);
-      });
-      document.getElementById("clientsEmpty").style.display = data.clients.length ? "none" : "block";
-    });
-  }
-
-  // Nombres solo para mostrar — hoy únicamente Telegram tiene un canal real
-  // conectable; el resto se añaden aquí según se vayan construyendo
-  // (src/channels/), sin que esta consola necesite ningún otro cambio.
-  var CHANNEL_DISPLAY_NAMES = { telegram: "Telegram", whatsapp: "WhatsApp", messenger: "Facebook Messenger", instagram: "Instagram" };
+  var CHANNEL_DISPLAY_NAMES = { telegram: "Telegram", whatsapp: "WhatsApp", facebook: "Facebook Messenger", instagram: "Instagram", web: "Sitio web" };
 
   function loadHealth() {
     api("/health").then(function (data) {
@@ -2186,8 +2099,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   // llamarla de nuevo tras guardar sea seguro sin rastrear qué elemento
   // quedó en el DOM la vez anterior.
   function applyBranding(data) {
-    var displayName = (data && data.brandName) || localStorage.getItem(STORAGE_TENANT) || "Radamantis";
-    document.getElementById("tenantNameLabel").textContent = displayName;
+    var displayName = (data && (data.brandName || data.tenantName)) || "Radamantis";
     document.title = displayName + " · Mi consola";
 
     var brandEl = document.getElementById("sidebarBrand");
@@ -2315,99 +2227,6 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     saveBranding({ brandName: "", brandLogoUrl: "", brandColor: "" });
   });
 
-  function renderConversationList(conversations) {
-    var list = document.getElementById("conversationList");
-    list.innerHTML = "";
-    if (conversations.length === 0) {
-      list.innerHTML = "<p class='empty'>Todavía no hay conversaciones.</p>";
-      return;
-    }
-    conversations.forEach(function (c) {
-      var item = document.createElement("div");
-      item.className = "conv-list-item" + (currentConversation && currentConversation.channel === c.channel && currentConversation.chatId === c.chatId ? " selected" : "");
-      item.innerHTML =
-        "<div class='top'><span>" + esc(c.channel) + " · #" + esc(c.chatId) + "</span>" +
-        (c.paused ? "<span class='badge paused'>Pausada</span>" : "") + "</div>" +
-        "<div class='preview'>" + esc(c.lastMessage) + "</div>";
-      item.addEventListener("click", function () { openConversation(c); });
-      list.appendChild(item);
-    });
-  }
-
-  function loadConversations() {
-    return api("/conversations").then(function (data) {
-      renderConversationList(data.conversations);
-      return data.conversations;
-    });
-  }
-
-  function openConversation(c) {
-    currentConversation = c;
-    loadConversations();
-    var detail = document.getElementById("conversationDetail");
-    detail.innerHTML = "<p class='empty'>Cargando…</p>";
-    api("/conversations/" + c.channel + "/" + c.chatId + "/messages").then(function (data) {
-      detail.innerHTML = "";
-      var header = document.createElement("div");
-      header.className = "conv-header";
-      var title = document.createElement("h3");
-      title.textContent = c.channel + " · #" + c.chatId;
-      var btn = document.createElement("button");
-      btn.className = c.paused ? "btn-primary" : "btn-danger";
-      btn.textContent = c.paused ? "Reactivar bot" : "Pausar bot";
-      btn.addEventListener("click", function () {
-        var action = c.paused ? "resume" : "pause";
-        api("/conversations/" + c.channel + "/" + c.chatId + "/" + action, { method: "POST" }).then(function () {
-          c.paused = !c.paused;
-          openConversation(c);
-        });
-      });
-      header.appendChild(title);
-      header.appendChild(btn);
-      detail.appendChild(header);
-
-      var msgList = document.createElement("div");
-      msgList.className = "msg-list";
-      data.messages.forEach(function (m) {
-        var bubble = document.createElement("div");
-        bubble.className = "msg " + m.role;
-        bubble.textContent = m.content;
-        if (m.role === "assistant") {
-          var meta = document.createElement("div");
-          meta.className = "meta";
-          meta.textContent = m.sentBy === "human" ? "Tú" : "Bot";
-          bubble.appendChild(meta);
-        }
-        msgList.appendChild(bubble);
-      });
-      detail.appendChild(msgList);
-
-      var composer = document.createElement("form");
-      composer.className = "composer";
-      composer.innerHTML =
-        "<textarea rows='2' placeholder='Responde como el negocio — se manda por " + esc(c.channel) + " directo…' required></textarea>" +
-        "<div style='display:flex;justify-content:space-between;align-items:center;margin-top:8px;'>" +
-        "<span class='page-sub' style='margin:0;font-size:0.78rem;'>Al enviar, el bot se pausa automáticamente si no lo estaba.</span>" +
-        "<button class='btn-primary' type='submit'>Enviar</button></div>" +
-        "<div class='error' id='composerError'></div>";
-      composer.addEventListener("submit", function (e) {
-        e.preventDefault();
-        var textarea = composer.querySelector("textarea");
-        var text = textarea.value.trim();
-        if (!text) return;
-        var errEl = composer.querySelector("#composerError");
-        errEl.textContent = "";
-        api("/conversations/" + c.channel + "/" + c.chatId + "/send", { method: "POST", body: JSON.stringify({ text: text }) })
-          .then(function () {
-            c.paused = true;
-            openConversation(c);
-          })
-          .catch(function (err) { errEl.textContent = err.message; });
-      });
-      detail.appendChild(composer);
-    });
-  }
-
   // Backlog de Agencia: Oscar detectó que /console mostraba las mismas
   // pestañas a TODOS los tenants sin importar su giro — un dentista veía
   // "Torneos", un CRM/tienda sin agenda veía "Citas", etc. La plantilla de
@@ -2440,10 +2259,9 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 
   function loadAll() {
     loadVerticalCapabilities().then(function (caps) {
-      loadToday();
+      RadCRM.init({ api: api, goTab: goTab, caps: caps });
       loadWeek();
-      if (caps.bookingEnabled) { loadAppointments(); loadStaffMembers(); }
-      loadClients();
+      if (caps.bookingEnabled) loadStaffMembers();
       loadHealth();
       loadAlertSettings();
       loadReviewLink();
@@ -2458,7 +2276,6 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
         loadPadelSettings();
         loadTournaments();
       }
-      loadConversations();
       loadBranding();
     });
   }

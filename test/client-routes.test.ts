@@ -545,7 +545,7 @@ describe("GET/PUT /branding (White-label por tenant)", () => {
     const token = await createSessionToken(SECRET, "vet-ch", 1);
     const res = await clientApp.request("/branding", { headers: { Authorization: `Bearer ${token}` } }, mockEnv());
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ brandName: null, brandLogoUrl: null, brandColor: null });
+    expect(await res.json()).toEqual({ tenantName: expect.any(String), brandName: null, brandLogoUrl: null, brandColor: null });
   });
 
   it("PUT guarda nombre, logo y color, recortados", async () => {

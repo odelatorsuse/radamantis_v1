@@ -490,6 +490,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         <div class="panel">
           <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Elige el giro del negocio — define el tono del bot, qué puede hacer (agenda de citas o solo preguntas) y qué documentos de KB conviene subir después.</p>
           <div class="connector-grid" id="verticalGrid"></div>
+          <button type="button" class="secondary" id="verticalToggle" style="margin-top:10px"></button>
 
           <form id="tenantForm" style="margin-top:16px">
             <input id="tenantId" placeholder="id (ej. vet-norte)" required style="width:100%;display:block" />
@@ -948,6 +949,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     inmobiliaria: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
     coach: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>',
     padel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="10" height="13" rx="5"/><circle cx="11" cy="8.5" r="0.1"/><path d="M11 15v3M8 21h6"/><circle cx="19" cy="19" r="2.2"/></svg>',
+    pediatria: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 14.5a4 4 0 0 0 6 0M9 10h.01M15 10h.01M12 3c-1.5 1-1.5 3 0 3.5"/></svg>',
+    nutricion: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7c-2-2-7-1.5-7 4.5C5 16 8 21 10 21c1 0 1.3-.6 2-.6s1 .6 2 .6c2 0 5-5 5-9.5C19 5.5 14 5 12 7z"/><path d="M12 7c0-2 1-4 3-4.5"/></svg>',
     sandbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
   };
 
@@ -965,6 +968,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     inmobiliaria: "Zonas, tipos de propiedad y visitas.",
     coach: "Sesiones, metodología y precios.",
     padel: "Convocatorias de Retas Americanas por grupo de Telegram, cupo y lista de espera.",
+    pediatria: "Consultas, vacunas y control de niño sano.",
+    nutricion: "Consultas, planes y seguimiento semanal.",
     sandbox: "Genérico, sin KB ni handoff (pruebas)."
   };
 
@@ -999,13 +1004,21 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     document.getElementById("tenantPadelModeGroup").style.display = selectedVerticalId === "padel" ? "block" : "none";
   }
 
+  var showAllVerticals = false;
+  document.getElementById("verticalToggle").addEventListener("click", function () {
+    showAllVerticals = !showAllVerticals;
+    loadVerticals();
+  });
+
   function renderVerticalGrid(verticals) {
+    document.getElementById("verticalToggle").textContent = showAllVerticals ? "Ver solo mis giros principales" : "Ver otros giros";
     var grid = document.getElementById("verticalGrid");
     grid.innerHTML = "";
     verticals.forEach(function (v) {
       if (v.verticalId === "sandbox") return; // interno, no es un giro real para onboarding
       VERTICAL_KB_SCHEMAS[v.verticalId] = v.kbSchema || [];
       VERTICAL_TOOLS[v.verticalId] = v.toolsEnabled || [];
+      if (!v.focus && !showAllVerticals) return;
       var card = document.createElement("div");
       card.className = "connector-card" + (v.verticalId === selectedVerticalId ? " selected" : "");
       var icon = document.createElement("div");

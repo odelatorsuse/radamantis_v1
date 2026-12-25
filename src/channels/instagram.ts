@@ -1,4 +1,4 @@
-import { sendMetaMessage, sendMetaPhoto, subscribePageToApp } from "./meta";
+import { sendMetaButtons, sendMetaMessage, sendMetaPhoto, subscribePageToApp } from "./meta";
 import type { ChannelProvider } from "./provider";
 
 // Agencia (conectores): Instagram en modo clásico (cuenta profesional
@@ -12,6 +12,9 @@ export const instagramChannelProvider: ChannelProvider = {
   displayName: "Instagram",
   async sendMessage(externalId, chatId, text) {
     await sendMetaMessage(externalId, chatId, text);
+  },
+  async sendButtons(externalId, chatId, text, buttons) {
+    await sendMetaButtons(externalId, chatId, text, buttons);
   },
   async sendPhoto(externalId, chatId, photoUrl) {
     await sendMetaPhoto(externalId, chatId, photoUrl);

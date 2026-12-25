@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adminApp } from "../src/admin/routes";
 import { hashPassword } from "../src/passwords";
+import { verifyOAuthState } from "../src/session";
 
 vi.mock("../src/rag/embeddings", () => ({
   embedText: vi.fn().mockResolvedValue({ embedding: [0.1, 0.2, 0.3], totalTokens: 5 }),
@@ -603,7 +604,8 @@ describe("adminApp platform-settings (Agencia — conectores Meta, autoservicio)
     expect(res.status).toBe(200);
     const body = await res.json<{ url: string }>();
     expect(body.url).toContain("client_id=app-123");
-    expect(body.url).toContain("state=vet-ch");
+    const state = new URL(body.url).searchParams.get("state")!;
+    expect(await verifyOAuthState("test-admin-session-secret", state)).toBe("vet-ch");
   });
 });
 

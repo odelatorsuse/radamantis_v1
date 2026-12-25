@@ -10,6 +10,8 @@ import { fillVars } from "./vars";
 
 export const DEFAULT_REMINDER_TEXT = "Hola {{nombre}}, te recordamos tu cita en {{negocio}} el {{fecha}} a las {{hora}}. ¿Confirmas que vienes?";
 
+export const REMINDER_BUTTONS = ["Confirmo", "Reagendar"];
+
 const QUIET_FROM = 21;
 const QUIET_UNTIL = 8;
 
@@ -111,16 +113,17 @@ export async function runReminders(db: D1Database, now: Date = new Date()): Prom
         {
           text: fillVars(crm.reminderText || DEFAULT_REMINDER_TEXT, vars),
           buttons: [
-            { id: `a:${appt.id}:ok`, title: "Confirmo" },
-            { id: `a:${appt.id}:re`, title: "Reagendar" },
+            { id: `a:${appt.id}:ok`, title: REMINDER_BUTTONS[0] },
+            { id: `a:${appt.id}:re`, title: REMINDER_BUTTONS[1] },
           ],
           template: crm.reminderTemplate,
+          source: crm.reminderText || DEFAULT_REMINDER_TEXT,
         },
         // Un recordatorio de su propia cita es servicio, no promoción.
         { sentBy: "reminder", marketing: false, vars },
       );
       if (sent.ok) {
-        await finish(db, appt.id, sendHours, "enviado", null);
+        await finish(db, appt.id, sendHours, "enviado", null, sent.messageId);
         result.sent += 1;
       } else {
         await finish(db, appt.id, sendHours, "fallido", sent.reason);
@@ -131,8 +134,11 @@ export async function runReminders(db: D1Database, now: Date = new Date()): Prom
   return result;
 }
 
-async function finish(db: D1Database, appointmentId: number, hours: number, status: string, detail: string | null): Promise<void> {
-  await db.prepare("UPDATE appointment_reminders SET status = ?, detail = ? WHERE appointment_id = ? AND hours_before = ?").bind(status, detail, appointmentId, hours).run();
+async function finish(db: D1Database, appointmentId: number, hours: number, status: string, detail: string | null, messageId?: string): Promise<void> {
+  await db
+    .prepare("UPDATE appointment_reminders SET status = ?, detail = ?, message_id = ? WHERE appointment_id = ? AND hours_before = ?")
+    .bind(status, detail, messageId ?? null, appointmentId, hours)
+    .run();
 }
 
 const YES = /^(si|sí|sip|claro|confirmo|confirmado|confirmada|si confirmo|sí confirmo|ahi estare|ahí estaré|ok|va|👍|✅)[\s.!]*$/iu;

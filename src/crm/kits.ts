@@ -53,6 +53,24 @@ function dateReminder(name: string, field: string, offsetDays: number, text: str
 const birthday = (field: string, text: string): FlowInput =>
   flow("Felicitación de cumpleaños", "date_field", { field, offsetDays: 0, yearly: true }, [{ id: "feliz", type: "message", text, x: 40, y: 100 }]);
 
+// WhatsApp exige permiso para mandar promociones. Se pide una sola vez, en la
+// conversación donde la persona acaba de agendar.
+const askConsent: FlowInput = flow("Pedir permiso para promociones", "appointment_booked", {}, [
+  { id: "revisa", type: "condition", operator: "field_filled", key: "permiso_promociones", yes: null, no: "espera", x: 40, y: 100 },
+  { id: "espera", type: "wait", amount: 2, unit: "hours", next: "pide", x: 380, y: 100 },
+  {
+    id: "pide",
+    type: "message",
+    text: "¿Quieres recibir por aquí avisos y promociones de {{negocio}}? Son pocos al mes y te das de baja cuando quieras.",
+    buttons: [{ title: "Sí, quiero", next: "registra" }, { title: "No, gracias", next: "entendido" }],
+    x: 720,
+    y: 100,
+  },
+  { id: "registra", type: "action", action: "opt_in", next: "gracias", x: 1060, y: 40 },
+  { id: "gracias", type: "message", text: "¡Gracias! Si algún día ya no quieres recibirlos, escribe BAJA.", x: 1400, y: 40 },
+  { id: "entendido", type: "message", text: "Entendido, solo te escribiremos sobre tus citas.", x: 1060, y: 220 },
+]);
+
 const KITS: Record<string, Kit> = {
   veterinaria: {
     stages: stages("Paciente activo"),
@@ -232,5 +250,6 @@ const DEFAULT_KIT: Kit = {
 };
 
 export function getKit(verticalId: string): Kit {
-  return KITS[verticalId] ?? DEFAULT_KIT;
+  const kit = KITS[verticalId];
+  return kit ? { ...kit, flows: [...kit.flows, askConsent] } : DEFAULT_KIT;
 }

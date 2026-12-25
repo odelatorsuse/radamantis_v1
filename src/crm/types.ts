@@ -22,6 +22,9 @@ export interface Contact {
   stage: string;
   source: string;
   optedOutAt: string | null;
+  // Permiso para promociones: cuándo y por qué medio lo dio.
+  optInAt: string | null;
+  optInSource: string | null;
   lastInboundAt: string | null;
   createdAt: string;
 }
@@ -32,6 +35,8 @@ export interface WaTemplate {
   name: string;
   language: string;
   params: string[];
+  // Títulos de sus botones de respuesta, en orden.
+  buttons?: string[];
 }
 
 export interface OutButton {
@@ -44,6 +49,9 @@ export interface OutMessage {
   buttons?: OutButton[];
   photoUrl?: string | null;
   template?: WaTemplate | null;
+  // Texto con las {{variables}} sin llenar. Si hay una plantilla aprobada con
+  // este mismo texto, se usa cuando la ventana de 24 h está cerrada.
+  source?: string;
 }
 
 export interface FlowButton {
@@ -52,7 +60,7 @@ export interface FlowButton {
 }
 
 export type ConditionOperator = "has_tag" | "not_has_tag" | "stage_is" | "field_is" | "field_filled";
-export type ActionKind = "add_tag" | "remove_tag" | "set_field" | "set_stage" | "handoff" | "notify_owner";
+export type ActionKind = "add_tag" | "remove_tag" | "set_field" | "set_stage" | "handoff" | "notify_owner" | "opt_in";
 
 interface NodeBase {
   id: string;

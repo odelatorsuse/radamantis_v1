@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { normalizeToUtcISOString, utcToLocalDateTimeString } from "../calendar/timezone";
-import { listWhatsAppTemplates } from "../channels/meta";
-import { parseWhatsAppExternalId } from "../channels/whatsapp";
+import { GraphError } from "../channels/graph";
 import { isPaused } from "../handoff";
 import { getTranscript } from "../messages";
-import { getChannelExternalId, getTenantSettings, getVerticalIdForTenant } from "../tenants";
+import { getTenantSettings, getVerticalIdForTenant } from "../tenants";
+import { getVerticalTemplate } from "../verticals/registry";
 import { cancelBroadcast, createBroadcast, listBroadcasts, previewAudience } from "./broadcasts";
 import {
   addNote,
@@ -20,6 +20,7 @@ import {
   listTags,
   markContactAsClient,
   normalizeFieldValue,
+  recordConsent,
   removeTag,
   setField,
   updateContact,
@@ -27,9 +28,11 @@ import {
 } from "./contacts";
 import { createFlow, deleteFlow, getFlow, listFlows, updateFlow, validateFlow, type FlowInput } from "./flows";
 import { getKit } from "./kits";
-import { isWindowOpen } from "./outbound";
+import { deliver, isWindowOpen } from "./outbound";
 import { DEFAULT_REMINDER_TEXT } from "./reminders";
-import { getCrmSettings, saveCrmSettings, SYSTEM_STAGES, type CrmSettings } from "./settings";
+import { fillVars } from "./vars";
+import { getBusinessName, getCrmSettings, saveCrmSettings, SYSTEM_STAGES, type CrmSettings } from "./settings";
+import { createTemplate, findTemplateFor, FOLLOWUP_TEXT, listPresets, listTemplates, removeTemplate, syncTemplates, TemplateError } from "./templates";
 import { enqueueRun } from "./triggers";
 import { parseSqlTime, sqlTime, type FieldDef, type Segment, type Stage, type WaTemplate } from "./types";
 
@@ -61,6 +64,7 @@ function cleanTemplate(raw: unknown): WaTemplate | null {
     name: t.name.trim(),
     language: typeof t.language === "string" && t.language ? t.language : "es_MX",
     params: Array.isArray(t.params) ? t.params.map((p) => String(p).slice(0, 300)).slice(0, 10) : [],
+    buttons: strings(t.buttons, 10),
   };
 }
 
@@ -184,6 +188,7 @@ crmApp.put("/contacts/:id", async (c) => {
     email?: string | null;
     stage?: string;
     optedOut?: boolean;
+    promoConsent?: boolean;
     fields?: Record<string, string | null>;
     addTags?: string[];
     removeTags?: string[];
@@ -210,6 +215,7 @@ crmApp.put("/contacts/:id", async (c) => {
     email: body.email,
     stage: body.stage,
     optedOut: typeof body.optedOut === "boolean" ? body.optedOut : undefined,
+    optIn: body.promoConsent === true ? "manual" : undefined,
   });
   for (const [key, value] of fieldUpdates) await setField(db, tenantId, contact.id, key, value);
   for (const tag of strings(body.removeTags)) await removeTag(db, tenantId, contact.id, tag);
@@ -276,6 +282,7 @@ crmApp.get("/settings", async (c) => {
     systemStages: SYSTEM_STAGES,
     suggestedTags: kit.suggestedTags,
     defaultReminderText: DEFAULT_REMINDER_TEXT,
+    followupText: FOLLOWUP_TEXT,
   });
 });
 
@@ -343,15 +350,71 @@ crmApp.put("/settings", async (c) => {
   return c.json({ ok: true });
 });
 
+// --- Plantillas de WhatsApp ----------------------------------------------
+
 crmApp.get("/whatsapp-templates", async (c) => {
-  const externalId = await getChannelExternalId(c.env.DB, c.get("tenantId"), "whatsapp");
-  if (!externalId) return c.json({ connected: false, templates: [] });
-  const { wabaId, accessToken } = parseWhatsAppExternalId(externalId);
+  const db = c.env.DB;
+  const tenantId = c.get("tenantId");
+  const verticalId = await getVerticalIdForTenant(db, tenantId);
+  const withAppointments = getVerticalTemplate(verticalId ?? "")?.toolsEnabled.includes("bookAppointment") ?? false;
+  let connected = true;
+  let error: string | undefined;
   try {
-    return c.json({ connected: true, templates: await listWhatsAppTemplates(wabaId, accessToken) });
+    connected = await syncTemplates(db, tenantId);
   } catch (err) {
-    return c.json({ connected: true, templates: [], error: `Meta no devolvió las plantillas: ${(err as Error).message}` });
+    error = `No se pudo actualizar desde Meta: ${(err as Error).message}`;
   }
+  const [templates, presets] = await Promise.all([listTemplates(db, tenantId), listPresets(db, tenantId, withAppointments)]);
+  return c.json({ connected, templates, presets, error });
+});
+
+crmApp.post("/whatsapp-templates", async (c) => {
+  const body = await c.req.json<{ title?: string; category?: string; text?: string; buttons?: string[] }>();
+  if (!body.title?.trim()) return c.json({ error: "Ponle un nombre a la plantilla" }, 400);
+  try {
+    const template = await createTemplate(c.env.DB, c.get("tenantId"), {
+      title: body.title,
+      category: body.category === "UTILITY" ? "UTILITY" : "MARKETING",
+      text: String(body.text ?? ""),
+      buttons: strings(body.buttons, 10),
+    });
+    return c.json({ template }, 201);
+  } catch (err) {
+    if (err instanceof TemplateError || err instanceof GraphError) return c.json({ error: err.message }, 400);
+    throw err;
+  }
+});
+
+crmApp.delete("/whatsapp-templates/:id", async (c) => {
+  try {
+    const removed = await removeTemplate(c.env.DB, c.get("tenantId"), Number(c.req.param("id")));
+    return removed ? c.json({ ok: true }) : c.json({ error: "Plantilla no encontrada" }, 404);
+  } catch (err) {
+    if (err instanceof GraphError) return c.json({ error: err.message }, 400);
+    throw err;
+  }
+});
+
+// Retomar una conversación cerrada: pasadas 24 h solo sale una plantilla.
+crmApp.post("/contacts/:id/send-template", async (c) => {
+  const db = c.env.DB;
+  const tenantId = c.get("tenantId");
+  const contact = await getContact(db, tenantId, Number(c.req.param("id")));
+  if (!contact) return c.json({ error: "Contacto no encontrado" }, 404);
+  const template = cleanTemplate((await c.req.json<{ template?: WaTemplate }>()).template);
+  const stored = template && (await listTemplates(db, tenantId)).find((t) => t.name === template.name && t.language === template.language);
+  if (!template || !stored || stored.status !== "APPROVED") return c.json({ error: "Elige una plantilla aprobada" }, 400);
+  if (isWindowOpen(contact)) return c.json({ error: "La conversación está abierta: escríbele directo, sin plantilla" }, 400);
+  const vars = { contact, fields: await getFields(db, contact.id), businessName: await getBusinessName(db, tenantId) };
+  const text = stored.body.replace(/\{\{\s*(\d+)\s*\}\}/g, (_, n: string) => fillVars(template.params[Number(n) - 1] ?? "", vars));
+  const res = await deliver(db, contact, { text, template }, { sentBy: "human", marketing: stored.category === "MARKETING", vars });
+  return res.ok ? c.json({ ok: true }) : c.json({ error: res.reason }, 400);
+});
+
+crmApp.post("/contacts/consent", async (c) => {
+  const body = await c.req.json<{ segment?: Segment; attest?: boolean }>();
+  if (body.attest !== true) return c.json({ error: "Confirma que estas personas aceptaron recibir promociones tuyas por WhatsApp" }, 400);
+  return c.json({ updated: await recordConsent(c.env.DB, c.get("tenantId"), cleanSegment(body.segment)) });
 });
 
 // --- Flujos --------------------------------------------------------------
@@ -409,8 +472,13 @@ crmApp.get("/broadcasts", async (c) => {
 });
 
 crmApp.post("/broadcasts/preview", async (c) => {
-  const body = await c.req.json<{ segment?: Segment }>();
-  return c.json(await previewAudience(c.env.DB, c.get("tenantId"), cleanSegment(body.segment)));
+  const tenantId = c.get("tenantId");
+  const body = await c.req.json<{ segment?: Segment; message?: string }>();
+  const [audience, template] = await Promise.all([
+    previewAudience(c.env.DB, tenantId, cleanSegment(body.segment)),
+    body.message?.trim() ? findTemplateFor(c.env.DB, tenantId, body.message) : null,
+  ]);
+  return c.json({ ...audience, templateReady: template !== null });
 });
 
 crmApp.post("/broadcasts", async (c) => {

@@ -1,3 +1,4 @@
+import { listSupportedChannels } from "../channels/registry";
 import { isPaused } from "../handoff";
 import { buildSegmentWhere, getContact, getFields } from "./contacts";
 import { deliver } from "./outbound";
@@ -53,6 +54,9 @@ export interface BroadcastStats {
   skipped: number;
   failed: number;
   replied: number;
+  // Según los acuses del canal; 0 si el canal no los manda.
+  delivered: number;
+  read: number;
   // Motivos de los que no salieron, para que el negocio sepa qué corregir.
   reasons: { detail: string; count: number }[];
 }
@@ -63,6 +67,7 @@ export async function listBroadcasts(db: D1Database, tenantId: string): Promise<
     db
       .prepare(
         `SELECT r.broadcast_id, COUNT(*) AS total, SUM(r.status = 'enviado') AS sent, SUM(r.status = 'omitido') AS skipped, SUM(r.status = 'fallido') AS failed,
+           SUM(r.receipt IN ('delivered','read')) AS delivered, SUM(r.receipt = 'read') AS read,
            SUM(r.status = 'enviado' AND EXISTS (
              SELECT 1 FROM messages m JOIN contacts c ON c.id = r.contact_id
              WHERE m.tenant_id = c.tenant_id AND m.channel = c.channel AND m.chat_id = c.chat_id AND m.role = 'user'
@@ -70,7 +75,7 @@ export async function listBroadcasts(db: D1Database, tenantId: string): Promise<
          FROM broadcast_recipients r WHERE r.tenant_id = ? GROUP BY r.broadcast_id`,
       )
       .bind(tenantId)
-      .all<{ broadcast_id: number; total: number; sent: number; skipped: number; failed: number; replied: number }>(),
+      .all<{ broadcast_id: number; total: number; sent: number; skipped: number; failed: number; replied: number; delivered: number; read: number }>(),
     db
       .prepare(
         `SELECT broadcast_id, detail, COUNT(*) AS count FROM broadcast_recipients
@@ -90,6 +95,8 @@ export async function listBroadcasts(db: D1Database, tenantId: string): Promise<
         skipped: s?.skipped ?? 0,
         failed: s?.failed ?? 0,
         replied: s?.replied ?? 0,
+        delivered: s?.delivered ?? 0,
+        read: s?.read ?? 0,
         reasons: reasons.filter((r) => r.broadcast_id === row.id).slice(0, 5).map(({ detail, count }) => ({ detail, count })),
       },
     };
@@ -138,32 +145,44 @@ export interface AudiencePreview {
   reachable: number;
   optedOut: number;
   needsTemplate: number;
+  // Fuera de la ventana y sin permiso registrado para promociones.
+  needsConsent: number;
   unreachable: number;
 }
 
 // Mismo criterio que deliver(), en una sola consulta: cuántos lo recibirán.
 export async function previewAudience(db: D1Database, tenantId: string, segment: Segment): Promise<AudiencePreview> {
   const { where, params } = buildSegmentWhere(tenantId, segment);
+  // Los nombres de canal salen del registro, no de datos de usuario.
+  const channels = listSupportedChannels();
+  const list = (test: (p: (typeof channels)[number]) => unknown) => `(${channels.filter(test).map((p) => `'${p.channel}'`).join(",")})`;
+  const closed = channels
+    .filter((p) => p.policy)
+    .map((p) => `(c.channel = '${p.channel}' AND COALESCE(c.last_inbound_at, '') <= datetime('now', '-${p.policy!.windowHours} hours'))`)
+    .join(" OR ");
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS total,
-         SUM(opted) AS opted_out,
-         SUM(NOT opted AND channel = 'web') AS unreachable,
-         SUM(NOT opted AND channel <> 'web' AND closed AND channel = 'whatsapp') AS needs_template,
-         SUM(NOT opted AND closed AND channel IN ('facebook','instagram')) AS closed_meta,
-         SUM(NOT opted AND channel <> 'web' AND NOT closed) AS reachable
-       FROM (SELECT c.channel, c.opted_out_at IS NOT NULL AS opted,
-               (c.channel IN ('whatsapp','facebook','instagram') AND COALESCE(c.last_inbound_at, '') < datetime('now', '-24 hours')) AS closed
+         SUM(kind = 'baja') AS opted_out, SUM(kind = 'libre') AS reachable, SUM(kind = 'permiso') AS needs_consent,
+         SUM(kind = 'plantilla') AS needs_template, SUM(kind = 'no') AS unreachable
+       FROM (SELECT CASE
+               WHEN c.opted_out_at IS NOT NULL THEN 'baja'
+               WHEN c.channel IN ${list((p) => p.synchronous)} THEN 'no'
+               WHEN NOT (${closed}) THEN 'libre'
+               WHEN c.channel NOT IN ${list((p) => p.sendTemplate)} THEN 'no'
+               WHEN c.opt_in_at IS NULL AND c.channel IN ${list((p) => p.policy?.marketingOptIn)} THEN 'permiso'
+               ELSE 'plantilla' END AS kind
              FROM contacts c WHERE ${where})`,
     )
     .bind(...params)
-    .first<{ total: number; opted_out: number | null; unreachable: number | null; needs_template: number | null; closed_meta: number | null; reachable: number | null }>();
+    .first<Record<string, number | null>>();
   return {
     total: row?.total ?? 0,
     reachable: row?.reachable ?? 0,
     optedOut: row?.opted_out ?? 0,
     needsTemplate: row?.needs_template ?? 0,
-    unreachable: (row?.unreachable ?? 0) + (row?.closed_meta ?? 0),
+    needsConsent: row?.needs_consent ?? 0,
+    unreachable: row?.unreachable ?? 0,
   };
 }
 
@@ -215,6 +234,7 @@ export async function runBroadcasts(db: D1Database): Promise<{ sent: number; ski
       const contact = await getContact(db, broadcast.tenantId, contactId);
       let status = "omitido";
       let detail: string | null = "El contacto ya no existe";
+      let messageId: string | null = null;
       if (contact) {
         const vars = { contact, fields: await getFields(db, contact.id), businessName };
         if (await isPaused(db, { tenantId: contact.tenantId, channel: contact.channel, chatId: contact.chatId })) {
@@ -223,16 +243,17 @@ export async function runBroadcasts(db: D1Database): Promise<{ sent: number; ski
           const res = await deliver(
             db,
             contact,
-            { text: fillVars(broadcast.message, vars), photoUrl: broadcast.photoUrl, template: broadcast.whatsappTemplate },
+            { text: fillVars(broadcast.message, vars), photoUrl: broadcast.photoUrl, template: broadcast.whatsappTemplate, source: broadcast.message },
             { sentBy: "broadcast", marketing: true, vars },
           );
+          messageId = res.ok ? (res.messageId ?? null) : null;
           if (res.ok) [status, detail] = ["enviado", null];
           else [status, detail] = [res.permanent ? "omitido" : "fallido", res.reason];
         }
       }
       await db
-        .prepare("UPDATE broadcast_recipients SET status = ?, detail = ?, sent_at = CASE WHEN ? = 'enviado' THEN datetime('now') END WHERE broadcast_id = ? AND contact_id = ?")
-        .bind(status, detail, status, broadcast.id, contactId)
+        .prepare("UPDATE broadcast_recipients SET status = ?, detail = ?, message_id = ?, sent_at = CASE WHEN ? = 'enviado' THEN datetime('now') END WHERE broadcast_id = ? AND contact_id = ?")
+        .bind(status, detail, messageId, status, broadcast.id, contactId)
         .run();
       if (status === "enviado") totals.sent += 1;
       else if (status === "omitido") totals.skipped += 1;

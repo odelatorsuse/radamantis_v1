@@ -1,15 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   parseMetaWebhookMessages,
-  parseWhatsAppWebhookMessages,
   sendMetaMessage,
   sendMetaPhoto,
-  sendWhatsAppMessage,
-  sendWhatsAppPhoto,
   subscribePageToApp,
-  subscribeWabaToApp,
   verifyMetaSignature,
 } from "../src/channels/meta";
+import { parseWhatsAppWebhook, sendWhatsAppMessage, sendWhatsAppPhoto, subscribeWabaToApp } from "../src/channels/whatsappApi";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -70,7 +67,7 @@ describe("subscribePageToApp", () => {
 // (el System User token de Oscar) en vez de query param.
 describe("sendWhatsAppMessage", () => {
   it("llama al endpoint de phone_number_id con Bearer y el body real de WhatsApp Cloud API", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: "wamid.1" }] }) });
     vi.stubGlobal("fetch", fetchMock);
 
     await sendWhatsAppMessage("pnid-1", "system-user-token", "5215500001111", "hola");
@@ -87,14 +84,14 @@ describe("sendWhatsAppMessage", () => {
   });
 
   it("lanza un error claro si Meta falla", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500, text: async () => "boom" }));
-    await expect(sendWhatsAppMessage("pnid-1", "token", "521", "hola")).rejects.toThrow(/WhatsApp Send API falló/);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: { message: "boom", code: 131042 } }) }));
+    await expect(sendWhatsAppMessage("pnid-1", "token", "521", "hola")).rejects.toThrow(/método de pago/);
   });
 });
 
 describe("sendWhatsAppPhoto", () => {
   it("manda type image con link y caption opcional", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: "wamid.1" }] }) });
     vi.stubGlobal("fetch", fetchMock);
 
     await sendWhatsAppPhoto("pnid-1", "token", "521", "https://x.com/a.jpg", "Mira esto");
@@ -109,7 +106,7 @@ describe("sendWhatsAppPhoto", () => {
   });
 
   it("sin caption no manda esa clave", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: "wamid.1" }] }) });
     vi.stubGlobal("fetch", fetchMock);
 
     await sendWhatsAppPhoto("pnid-1", "token", "521", "https://x.com/a.jpg");
@@ -131,7 +128,7 @@ describe("subscribeWabaToApp", () => {
   });
 });
 
-describe("parseWhatsAppWebhookMessages", () => {
+describe("parseWhatsAppWebhook", () => {
   it("extrae phoneNumberId/senderId/text de un mensaje de texto real", () => {
     const body = {
       object: "whatsapp_business_account",
@@ -148,7 +145,7 @@ describe("parseWhatsAppWebhookMessages", () => {
         },
       ],
     };
-    expect(parseWhatsAppWebhookMessages(body)).toEqual([{ phoneNumberId: "pnid-1", senderId: "5215500001111", text: "hola" }]);
+    expect(parseWhatsAppWebhook(body).messages).toEqual([{ phoneNumberId: "pnid-1", senderId: "5215500001111", text: "hola" }]);
   });
 
   it("ignora actualizaciones de estado (value.statuses, sin value.messages)", () => {
@@ -156,20 +153,20 @@ describe("parseWhatsAppWebhookMessages", () => {
       object: "whatsapp_business_account",
       entry: [{ changes: [{ value: { metadata: { phone_number_id: "pnid-1" }, statuses: [{ status: "delivered" }] } }] }],
     };
-    expect(parseWhatsAppWebhookMessages(body)).toEqual([]);
+    expect(parseWhatsAppWebhook(body).messages).toEqual([]);
   });
 
-  it("ignora mensajes que no son de tipo texto (ej. imagen entrante)", () => {
+  it("ignora una imagen sin identificador", () => {
     const body = {
       object: "whatsapp_business_account",
       entry: [{ changes: [{ value: { metadata: { phone_number_id: "pnid-1" }, messages: [{ from: "521", type: "image" }] } }] }],
     };
-    expect(parseWhatsAppWebhookMessages(body)).toEqual([]);
+    expect(parseWhatsAppWebhook(body).messages).toEqual([]);
   });
 
   it("devuelve [] si el object no es whatsapp_business_account", () => {
     const body = { object: "page", entry: [] };
-    expect(parseWhatsAppWebhookMessages(body)).toEqual([]);
+    expect(parseWhatsAppWebhook(body).messages).toEqual([]);
   });
 });
 

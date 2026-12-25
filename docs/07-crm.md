@@ -11,6 +11,9 @@ Mercado objetivo: veterinarias, consultorios y clínicas, pediatría, nutrición
 | Difusiones | `src/crm/broadcasts.ts` | Audiencia por segmento, se congela al crearla y sale en lotes por minuto. |
 | Recordatorios | `src/crm/reminders.ts` | Antes de la cita, con botones Confirmo y Reagendar. |
 | Salida única | `src/crm/outbound.ts` | Todo mensaje iniciado por el negocio pasa por `deliver()`: baja, ventana de 24 h de Meta, plantilla. |
+| Canales | `src/channels/`, `src/client/channelRoutes.ts` | Cada proveedor declara cómo se conecta (`connect`), sus límites (`policy`) y cómo revisar su estado; la pestaña Canales se arma con eso. |
+| Avisos de Meta | `src/metaWebhook.ts` | Mensajes, voz e imagen, acuses, bajas, plantillas y estado de la cuenta. Cada mensaje se procesa una vez (`webhook_events`). |
+| Plantillas | `src/crm/templates.ts` | Traduce las `{{variables}}` del CRM al formato de Meta, valida antes de mandar y sincroniza el estado. |
 | Kits por giro | `src/crm/kits.ts` | Etapas, datos y plantillas de arranque. Un giro nuevo es una entrada más. |
 | API | `src/crm/routes.ts` | `/api/client/crm/*`; el tenant sale solo de la sesión. |
 | Interfaz | `public/crm/*` | Archivos estáticos reales (Workers Assets), no template literals. |
@@ -21,18 +24,29 @@ Mercado objetivo: veterinarias, consultorios y clínicas, pediatría, nutrición
 - Los disparadores que no nacen de un mensaje (cita agendada, fecha, etiqueta, manual) se encolan en `flow_runs`; el cron de cada minuto (`crmTick`) los corre. Cada envío se reclama antes de salir: ante una caída se prefiere no mandar a mandar dos veces.
 - Grupos y canal `debug` no generan contacto ni flujos.
 - WhatsApp, Messenger e Instagram solo aceptan mensajes libres dentro de las 24 h siguientes al último mensaje del cliente. Fuera de eso, WhatsApp necesita plantilla aprobada; los demás se omiten y se informa el motivo.
-- Responder BAJA excluye de difusiones, no de recordatorios de cita.
+- Una plantilla aprobada cuyo texto original es igual al del mensaje se usa sola; no hace falta elegirla.
+- Fuera de las 24 h, una promoción por WhatsApp exige además permiso registrado (`contacts.opt_in_at`). Los avisos de cita no.
+- Responder BAJA, tocar «No más promociones» o usar la opción de WhatsApp excluye de difusiones, no de recordatorios de cita.
+- El asistente solo atiende temas del negocio y dice que es automático si le preguntan: WhatsApp prohíbe asistentes de uso general desde el 15 de enero de 2026.
+- `contacts.chat_id` no cambia nunca. Si la persona deja de compartir su teléfono, WhatsApp manda otro identificador (BSUID) que se guarda en `alt_id`.
+- La versión de Graph API vive solo en `src/channels/graph.ts`. v25.0 vence en julio de 2028.
 - Los datos del contacto no son expediente clínico: no guardar diagnósticos. Borrar un contacto borra también su conversación y sus citas registradas.
 - En `public/crm/*.js` el DOM se arma con `h()` y `fill()` (textContent); nunca `innerHTML` con datos de clientes.
 
 ## Desplegar
 
-1. `wrangler d1 migrations apply radamantis --remote` (0037). Va antes que el código: el agente ya escribe en esas tablas.
+1. `wrangler d1 migrations apply radamantis --remote` (0037 y 0038). Van antes que el código: el agente ya escribe en esas tablas.
 2. `wrangler deploy` (incluye los archivos de `public/`).
+
+## Activar WhatsApp, Instagram y Facebook
+
+Una sola vez, en `/admin`, pestaña Plataforma: ahí están los pasos en Meta y los campos. Hasta que Meta apruebe la app solo conectan cuentas con un rol en ella; mientras, WhatsApp también acepta los datos escritos a mano.
+
+Pendiente: Instagram sin Página de Facebook, y los avisos de torneos de pádel, que aún no usan plantilla y en WhatsApp solo llegan dentro de las 24 h.
 
 Recordatorios y plantillas de automatización arrancan apagados en todos los tenants.
 
 ## Probar
 
-- `npx vitest run test/crm.test.ts` usa D1 real vía Miniflare con todas las migraciones.
+- `npx vitest run test/crm.test.ts test/whatsapp-compliance.test.ts` usa D1 real vía Miniflare con todas las migraciones.
 - En local: `wrangler d1 migrations apply radamantis --local`, `wrangler dev --test-scheduled` y `curl "localhost:8787/__scheduled?cron=*+*+*+*+*"` para forzar el minuto.

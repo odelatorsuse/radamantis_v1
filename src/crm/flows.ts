@@ -159,7 +159,7 @@ export function validateFlow(input: FlowInput): string | null {
     if (node.type === "question" && !node.saveTo) return "Una pregunta necesita dónde guardar la respuesta";
     if (node.type === "wait" && !(node.amount > 0)) return "Una espera necesita un tiempo mayor a cero";
     if (node.type === "condition" && !node.key?.trim() && !node.value?.trim()) return "Hay una condición sin configurar";
-    if (node.type === "action" && node.action !== "handoff" && node.action !== "notify_owner" && !node.key?.trim() && !node.value?.trim()) return "Hay una acción sin configurar";
+    if (node.type === "action" && node.action !== "handoff" && node.action !== "notify_owner" && node.action !== "opt_in" && !node.key?.trim() && !node.value?.trim()) return "Hay una acción sin configurar";
   }
   return null;
 }

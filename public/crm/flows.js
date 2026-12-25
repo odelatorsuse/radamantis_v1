@@ -20,13 +20,14 @@
     wait: "Espera",
     ai: "Asistente IA",
   };
-  const ACTIONS = { add_tag: "Poner etiqueta", remove_tag: "Quitar etiqueta", set_field: "Guardar un dato", set_stage: "Mover en el embudo", handoff: "Pasar a una persona", notify_owner: "Avisarme por Telegram" };
+  const ACTIONS = { add_tag: "Poner etiqueta", remove_tag: "Quitar etiqueta", set_field: "Guardar un dato", set_stage: "Mover en el embudo", handoff: "Pasar a una persona", notify_owner: "Avisarme por Telegram", opt_in: "Registrar permiso para promociones" };
   const OPERATORS = { has_tag: "Tiene la etiqueta", not_has_tag: "No tiene la etiqueta", stage_is: "Está en la etapa", field_filled: "Ya tiene el dato", field_is: "El dato es igual a" };
   const UNITS = { minutes: "minutos", hours: "horas", days: "días" };
 
   const stageLabel = (id) => (K.settings.stages.find((s) => s.id === id) || { label: id || "?" }).label;
   const fieldOptions = () => [["nombre", "Nombre"], ["telefono", "Teléfono"], ["correo", "Correo"], ...K.settings.fields.map((f) => [f.key, f.label])];
-  const fieldLabel = (key) => (fieldOptions().find((f) => f[0] === key) || [0, key || "?"])[1];
+  const conditionFields = () => [...fieldOptions(), ["permiso_promociones", "Permiso para promociones"]];
+  const fieldLabel = (key) => (conditionFields().find((f) => f[0] === key) || [0, key || "?"])[1];
 
   function describeTrigger(f) {
     const c = f.triggerConfig || {};
@@ -352,7 +353,7 @@
           n.operator === "stage_is"
             ? field("Etapa", choose(K.settings.stages.map((s) => [s.id, s.label]), n.value, (v) => (n.value = v)))
             : n.operator.startsWith("field")
-              ? [field("Dato", choose(fieldOptions(), n.key, (v) => (n.key = v))), n.operator === "field_is" && field("Es igual a", input(n.value, (v) => (n.value = v)))]
+              ? [field("Dato", choose(conditionFields(), n.key, (v) => (n.key = v))), n.operator === "field_is" && field("Es igual a", input(n.value, (v) => (n.value = v)))]
               : field("Etiqueta", input(n.key, (v) => (n.key = v), { list: "crmTags" })),
         ],
         action: () => [
@@ -375,7 +376,8 @@
 
     function templateField(n) {
       const slot = h("div");
-      K.templatePicker(n.template || null, (t) => (n.template = t)).then((el) => el && fill(slot, field("Plantilla de WhatsApp", el, "Se usa si la persona no ha escrito en 24 horas.")), fail);
+      const spec = { title: flow.name, category: "MARKETING", text: () => n.text || "", buttons: () => (n.buttons || []).map((b) => b.title) };
+      window.RadChannels.templateBlock(spec, n.template || null, (t) => (n.template = t)).then((el) => el && fill(slot, h("div", { class: "c-field" }, h("span", {}, "En WhatsApp, pasadas 24 horas"), el)), fail);
       return slot;
     }
 

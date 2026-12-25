@@ -119,9 +119,9 @@
     const max = Math.max(1, ...o.funnel.map((s) => s.count));
 
     const steps = [
-      [health.health.channels.length > 0, "Conectar un canal", "Pídelo a tu proveedor si aún no está.", null],
+      [health.health.channels.length > 0, "Conectar un canal", "WhatsApp, Instagram, Facebook, Telegram o tu sitio.", () => goTab("canales")],
       [kb.documents.length > 0, "Cargar precios, horarios y servicios", "El asistente solo contesta con lo que le enseñes.", () => goTab("conocimiento")],
-      caps.bookingEnabled && [health.health.calendarConnected, "Conectar Google Calendar", "Para que el asistente agende solo. Lo conecta tu proveedor.", null],
+      caps.bookingEnabled && [health.health.calendarConnected, "Conectar Google Calendar", "Para que el asistente agende solo.", () => goTab("canales")],
       caps.bookingEnabled && [settings.remindersEnabled, "Activar recordatorios de cita", "Reducen las inasistencias.", () => goTab("citas")],
       [flows.flows.some((f) => f.active), "Activar tu primera automatización", "Hay plantillas listas para tu giro.", () => goTab("automatizacion")],
     ].filter(Boolean);
@@ -311,11 +311,36 @@
       list,
       data.windowOpen
         ? h("div", { class: "c-composer" }, box, h("div", { class: "c-row", style: "justify-content:space-between" }, h("span", { class: "c-muted" }, "Al enviar, el asistente se pausa en este chat."), h("button", { type: "button", class: "btn-primary c-small", onClick: submit }, "Enviar")))
-        : h("div", { class: "c-composer" }, h("div", { class: "c-note" }, `Pasaron más de 24 horas desde su último mensaje y ${channelName(current.channel)} ya no permite escribirle libremente. ${current.channel === "whatsapp" ? "Puedes usar una difusión con plantilla aprobada, o esperar a que escriba." : "Podrás contestar cuando vuelva a escribir."}`)),
+        : h(
+            "div",
+            { class: "c-composer" },
+            h("div", { class: "c-note" }, `Pasaron más de 24 horas desde su último mensaje y ${channelName(current.channel)} ya no permite escribirle libremente. ${current.channel === "whatsapp" ? "Retoma la conversación con una plantilla aprobada." : "Podrás contestar cuando vuelva a escribir."}`),
+            current.channel === "whatsapp" && data.contactId && h("div", {}, button("Enviar plantilla", () => openTemplateSend(data.contactId), "btn-primary c-small")),
+          ),
     );
     list.scrollTop = list.scrollHeight;
     if (hadFocus) box.focus();
     if (!background) await paintSide(data.contactId);
+  }
+
+  async function openTemplateSend(contactId) {
+    let template = null;
+    const picker = await window.RadChannels.approvedPicker((t) => (template = t));
+    if (!picker) {
+      toast("Todavía no tienes plantillas aprobadas. Créalas en Canales", true);
+      return goTab("canales");
+    }
+    modal("Enviar plantilla", (close) =>
+      h("div", { class: "c-stack" }, picker, h("div", {}, button("Enviar", async () => {
+        if (!template) throw new Error("Elige una plantilla");
+        if (template.params.some((p) => !p.trim())) throw new Error("Llena todos los datos de la plantilla");
+        await send("POST", `/crm/contacts/${contactId}/send-template`, { template });
+        close();
+        toast("Enviada");
+        threadSignature = "";
+        await loadThread();
+      }, "btn-primary"))),
+    );
   }
 
   async function paintSide(contactId) {
@@ -362,7 +387,13 @@
       fill(root,
         h("div", { class: "c-row nowrap", style: "justify-content:space-between" }, h("h3", { class: "c-ellipsis" }, contactName(c)), !opts.compact && button("Abrir chat", () => (opts.close && opts.close(), openChat(c.channel, c.chatId)), "btn-secondary c-small")),
         h("p", { class: "c-muted", style: "margin:2px 0 12px" }, `${channelName(c.channel)} · desde ${shortDate(c.createdAt)}`),
-        c.optedOutAt && h("div", { class: "c-note", style: "margin-bottom:12px" }, "Pidió no recibir promociones. No le llegarán difusiones."),
+        h(
+          "div",
+          { class: "c-row nowrap", style: "justify-content:space-between;margin-bottom:12px" },
+          h("div", { class: "c-grow" }, h("div", {}, c.optedOutAt ? "Pidió no recibir promociones" : c.optInAt ? "Acepta promociones" : "Sin permiso para promociones"), h("div", { class: "c-muted" }, c.optedOutAt ? `Desde ${shortDate(c.optedOutAt)}` : c.optInAt ? `${CONSENT[c.optInSource] || "Registrado"}, ${shortDate(c.optInAt)}` : "Sí recibe avisos de sus citas")),
+          !c.optedOutAt && !c.optInAt && button("Registrar permiso", async () => { if (!confirm("¿Esta persona te dijo que acepta recibir promociones por mensaje? Si no lo hizo, Meta puede limitar tu número.")) return; await save({ promoConsent: true }); await paint(); }, "btn-secondary c-small"),
+          c.optInAt && button("Dar de baja", async () => { if (!confirm("¿Dejar de mandarle promociones?")) return; await save({ optedOut: true }); await paint(); }, "btn-secondary c-small"),
+        ),
         h(
           "div",
           { class: "c-stack" },
@@ -405,6 +436,7 @@
     await paint();
     return root;
   }
+  const CONSENT = { importado: "Venía en tu lista", alta: "Escribió ALTA", conversacion: "Aceptó en el chat", manual: "Lo registraste tú", declarado: "Lo registraste tú", whatsapp: "Lo activó en WhatsApp" };
   const RUN_STATUS = { running: "en curso", waiting_reply: "espera su respuesta", waiting_time: "programada", done: "terminada", interrupted: "interrumpida", failed: "falló" };
 
   async function openContact(id, onChange) {
@@ -520,7 +552,7 @@
     const rows = [["Nombre", "Teléfono", "Correo", "Etapa", "Etiquetas", "Canal", "Alta", "Acepta promociones", ...settings.fields.map((f) => f.label)]];
     for (let offset = 0; ; offset += 200) {
       const { contacts, total } = await send("POST", "/crm/contacts/search", { segment: contactFilter, limit: 200, offset });
-      contacts.forEach((c) => rows.push([c.name, c.phone, c.email, stageLabel(c.stage), c.tags.join(", "), channelName(c.channel), c.createdAt, c.optedOutAt ? "No" : "Sí", ...settings.fields.map((f) => c.fields[f.key])]));
+      contacts.forEach((c) => rows.push([c.name, c.phone, c.email, stageLabel(c.stage), c.tags.join(", "), channelName(c.channel), c.createdAt, c.optedOutAt ? "No" : c.optInAt ? "Sí" : "Sin registrar", ...settings.fields.map((f) => c.fields[f.key])]));
       if (offset + 200 >= total) break;
     }
     const url = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n")], { type: "text/csv" }));
@@ -713,28 +745,6 @@
     );
   }
 
-  // Plantillas aprobadas del WhatsApp del negocio, para lo que sale fuera de
-  // la ventana de 24 h. Se piden a Meta solo cuando se abre el selector.
-  let waTemplates = null;
-  async function templatePicker(current, onPick) {
-    if (!waTemplates) waTemplates = await api("/crm/whatsapp-templates");
-    if (!waTemplates.connected) return null;
-    if (waTemplates.error) return h("div", { class: "c-note" }, waTemplates.error);
-    const key = (t) => `${t.name}|${t.language}`;
-    const params = h("div", { class: "c-stack" });
-    const pick = (value) => {
-      const t = waTemplates.templates.find((x) => key(x) === value);
-      if (!t) return fill(params), onPick(null);
-      const picked = { name: t.name, language: t.language, params: Array.from({ length: t.paramCount }, (_, i) => (current && current.name === t.name && current.params[i]) || (i === 0 ? "{{nombre}}" : "")) };
-      onPick(picked);
-      fill(params, h("p", { class: "c-muted", style: "white-space:pre-wrap" }, t.body), ...picked.params.map((p, i) => field(`Dato {{${i + 1}}}`, h("input", { type: "text", value: p, placeholder: "ej. {{nombre}}", onInput: (e) => (picked.params[i] = e.target.value) }))));
-    };
-    const value = current ? `${current.name}|${current.language}` : "";
-    const el = h("div", { class: "c-stack" }, select([["", waTemplates.templates.length ? "Ninguna" : "No tienes plantillas aprobadas"], ...waTemplates.templates.map((t) => [key(t), `${t.name} (${t.language})`])], value, pick), params);
-    if (value) pick(value);
-    return el;
-  }
-
   function reminderPanel() {
     const s = settings;
     const hours = [[24, "1 día antes"], [48, "2 días antes"], [2, "2 horas antes"]];
@@ -752,10 +762,11 @@
         onToggle: async (e) => {
           if (!e.target.open || wa.childElementCount) return;
           try {
-            const a = await templatePicker(template, (t) => (template = t));
+            const a = await window.RadChannels.templateBlock({ title: "Recordatorio de cita", category: "UTILITY", text: () => text.value, buttons: () => ["Confirmo", "Reagendar"] }, template, (t) => (template = t));
             if (!a) return;
-            const b = await templatePicker(followup, (t) => (followup = t));
-            wa.append(h("p", { class: "c-muted" }, "En WhatsApp, si la persona no ha escrito en 24 horas solo se le puede mandar una plantilla aprobada por Meta."), field("Plantilla del recordatorio", a), field("Plantilla del seguimiento después de la cita", b));
+            text.addEventListener("change", a.refresh);
+            const b = await window.RadChannels.templateBlock({ title: "Seguimiento de cita", category: "UTILITY", text: () => s.followupText, buttons: () => [] }, followup, (t) => (followup = t));
+            wa.append(h("div", { class: "c-field" }, h("span", {}, "En WhatsApp, recordatorio"), a), h("div", { class: "c-field" }, h("span", {}, "En WhatsApp, seguimiento después de la cita"), b));
           } catch (err) {
             fail(err);
           }
@@ -794,7 +805,7 @@
               h("div", { class: "c-row nowrap", style: "justify-content:space-between;align-items:flex-start" }, h("div", { class: "c-grow" }, h("h3", { style: "margin:0" }, b.name), h("p", { class: "c-muted c-ellipsis", style: "margin:4px 0" }, b.message)), h("span", { class: `c-chip ${cls}` }, label), live && button("Detener", async () => (await send("POST", `/crm/broadcasts/${b.id}/cancel`), await loadBroadcasts()), "btn-danger c-small")),
               b.status === "programada"
                 ? h("p", { class: "c-muted" }, `Sale el ${b.scheduledAtLocal.replace("T", " a las ").slice(0, 22)}`)
-                : h("p", {}, `${plural(b.stats.sent, "enviado", "enviados")} de ${b.stats.total} · ${plural(b.stats.replied, "respuesta", "respuestas")}${b.stats.sent ? ` (${Math.round((100 * b.stats.replied) / b.stats.sent)}%)` : ""} en 3 días`),
+                : h("p", {}, `${plural(b.stats.sent, "enviado", "enviados")} de ${b.stats.total} · ${plural(b.stats.replied, "respuesta", "respuestas")}${b.stats.sent ? ` (${Math.round((100 * b.stats.replied) / b.stats.sent)}%)` : ""} en 3 días${b.stats.delivered ? ` · ${b.stats.delivered} entregados, ${b.stats.read} leídos` : ""}`),
               b.stats.reasons.map((r) => h("div", { class: "c-muted" }, `${r.count} sin enviar: ${r.detail}`)),
             );
           })
@@ -820,13 +831,18 @@
     let request = 0;
     const count = async () => {
       const mine = ++request;
-      const a = await send("POST", "/crm/broadcasts/preview", { segment });
+      const a = await send("POST", "/crm/broadcasts/preview", { segment, message: message.value });
       if (mine !== request) return;
       const line = (label, n) => n > 0 && h("div", {}, h("span", {}, label), h("strong", {}, n.toLocaleString("es-MX")));
-      fill(reach, ...[h("div", {}, h("span", {}, "Lo recibirán"), h("strong", {}, (a.reachable + (template ? a.needsTemplate : 0)).toLocaleString("es-MX"))), line(template ? "de ellos, por plantilla de WhatsApp" : "Necesitan plantilla de WhatsApp", a.needsTemplate), line("Pidieron no recibir promociones", a.optedOut), line("No se les puede escribir ahora", a.unreachable)].filter(Boolean));
+      fill(reach, ...[h("div", {}, h("span", {}, "Lo recibirán"), h("strong", {}, (a.reachable + (template || a.templateReady ? a.needsTemplate : 0)).toLocaleString("es-MX"))), line(template || a.templateReady ? "de ellos, por plantilla de WhatsApp" : "Necesitan plantilla de WhatsApp", a.needsTemplate), a.needsConsent > 0 && h("div", {}, h("span", {}, "Sin permiso para promociones ", button("Registrar permiso", async () => { if (!confirm(`¿${plural(a.needsConsent, "persona aceptó", "personas aceptaron")} recibir promociones de tu negocio por WhatsApp? Escribirles sin permiso puede hacer que Meta bloquee tu número.`)) return; const r = await send("POST", "/crm/contacts/consent", { segment, attest: true }); toast(`Permiso registrado en ${plural(r.updated, "contacto", "contactos")}`); await count(); }, "c-link")), h("strong", {}, a.needsConsent.toLocaleString("es-MX"))), line("Pidieron no recibir promociones", a.optedOut), line("No se les puede escribir ahora", a.unreachable)].filter(Boolean));
     };
     const wa = h("div");
-    templatePicker(null, (t) => ((template = t), count().catch(fail))).then((el) => el && fill(wa, field("Plantilla de WhatsApp para quienes no han escrito en 24 h", el)), fail);
+    const spec = { title: "Promoción", category: "MARKETING", text: () => message.value, buttons: () => [] };
+    window.RadChannels.templateBlock(spec, null, (t) => ((template = t), count().catch(fail))).then((el) => {
+      if (!el) return;
+      fill(wa, h("div", { class: "c-field" }, h("span", {}, "WhatsApp, para quienes no han escrito en 24 horas"), el));
+      message.addEventListener("change", () => (el.refresh(), count().catch(fail)));
+    }, fail);
     fill($("bcForm"),
       h(
         "div",
@@ -846,6 +862,7 @@
             "Enviar",
             async () => {
               await count();
+              if (template && template.params.some((p) => !p.trim())) throw new Error("Llena todos los datos de la plantilla");
               const total = reach.querySelector("strong").textContent;
               if (total === "0") throw new Error("Nadie de este grupo puede recibir el mensaje ahora");
               if (!confirm(`¿${when.value ? "Programar" : "Enviar"} la difusión a ${total} ${total === "1" ? "contacto" : "contactos"}?`)) return;
@@ -867,7 +884,7 @@
   // --- Variables en mensajes ---------------------------------------------
 
   const variables = () => [["nombre", "Nombre"], ["negocio", "Tu negocio"], ...settings.fields.map((f) => [f.key, f.label])];
-  const sampleVars = (text) => text.replace(/\{\{\s*([\w]+)\s*(?:\|([^}]*))?\}\}/g, (_, key, alt) => ({ nombre: "Ana", nombre_completo: "Ana López", negocio: $("sidebarBrand").textContent })[key] || alt || `[${(variables().find((v) => v[0] === key) || [0, key])[1]}]`);
+  const sampleVars = (text) => text.replace(/\{\{\s*([\w]+)\s*(?:\|([^}]*))?\}\}/g, (_, key, alt) => ({ nombre: "Ana", nombre_completo: "Ana López", negocio: $("sidebarBrand").textContent, fecha: "lunes 12 de enero", hora: "16:00", con: "Dra. Ruiz", texto: "[tu texto]" })[key] || alt || `[${(variables().find((v) => v[0] === key) || [0, key])[1]}]`);
   function variableButtons(target, onInsert) {
     return h(
       "div",
@@ -917,6 +934,7 @@
     automatizacion: () => window.RadFlows.load(),
     difusiones: loadBroadcasts,
     salud: loadFieldSettings,
+    canales: () => window.RadChannels.load(),
   };
   let activeTab = "inicio";
   let timer;
@@ -924,8 +942,9 @@
   window.RadCRM = {
     async init(ctx) {
       ({ api, goTab, caps } = ctx);
-      [settings, conversations, chat, contactFilter, waTemplates] = [null, [], null, {}, null];
-      ["crm-bandeja", "crm-difusiones"].forEach((id) => fill($(id)));
+      [settings, conversations, chat, contactFilter] = [null, [], null, {}];
+      window.RadChannels.reset();
+      ["crm-bandeja", "crm-difusiones", "crm-canales"].forEach((id) => fill($(id)));
       await reloadSettings();
       if (!$("crmTags")) document.body.append(h("datalist", { id: "crmTags" }));
       fill($("crmTags"), ...[...new Set([...settings.tags.map((t) => t.tag), ...settings.suggestedTags])].map((t) => h("option", { value: t })));
@@ -941,7 +960,7 @@
       activeTab = tab;
       if (settings && VIEWS[tab]) Promise.resolve(VIEWS[tab]()).catch(fail);
     },
-    // Para flows.js.
-    kit: { h, fill, $, send, field, select, button, head, modal, toast, fail, plural, variables, variableButtons, templatePicker, sampleVars, get api() { return api; }, get settings() { return settings; } },
+    // Para flows.js y channels.js.
+    kit: { h, fill, $, send, field, select, button, head, modal, toast, fail, plural, variables, variableButtons, sampleVars, get caps() { return caps; }, get api() { return api; }, get settings() { return settings; } },
   };
 })();

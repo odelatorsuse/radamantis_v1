@@ -361,7 +361,7 @@ adminApp.get("/tenants/:id/channels/meta/connect-url", async (c) => {
   }
   const origin = new URL(c.req.url).origin;
   const redirectUri = `${origin}/oauth/facebook/callback`;
-  const url = buildFacebookAuthUrl(settings.metaAppId, redirectUri, await createOAuthState(c.env.ADMIN_SESSION_SECRET, c.req.param("id")));
+  const url = buildFacebookAuthUrl(settings.metaAppId, redirectUri, await createOAuthState(c.env.ADMIN_SESSION_SECRET, c.req.param("id")), settings.metaPagesConfigId);
   return c.json({ url });
 });
 
@@ -378,7 +378,7 @@ adminApp.get("/platform-settings", requireAdmin, async (c) => {
 });
 
 adminApp.put("/platform-settings", requireAdmin, async (c) => {
-  const body = await c.req.json<Partial<{ metaAppId: string; metaAppSecret: string; metaVerifyToken: string }>>();
+  const body = await c.req.json<Partial<{ metaAppId: string; metaAppSecret: string; metaVerifyToken: string; metaWhatsappConfigId: string; metaPagesConfigId: string }>>();
   await upsertPlatformSettings(c.env.DB, body);
   await logAdminAction(c.env.DB, { tenantId: null, actor: c.get("actor"), action: "update_platform_settings" });
   return c.json({ ok: true });

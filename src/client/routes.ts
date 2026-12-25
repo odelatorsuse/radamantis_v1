@@ -53,6 +53,7 @@ import {
   setReviewLink,
   setStaffMembers,
 } from "./repository";
+import { channelApp } from "./channelRoutes";
 import { createSessionToken, verifySessionToken } from "./session";
 
 interface Env {
@@ -60,6 +61,9 @@ interface Env {
   CLIENT_SESSION_SECRET: string;
   VECTORIZE: VectorizeIndex;
   OPENAI_API_KEY: string;
+  ADMIN_SESSION_SECRET: string;
+  GOOGLE_OAUTH_CLIENT_ID: string;
+  TELEGRAM_WEBHOOK_SECRET: string;
 }
 
 // D10: consola del cliente — auth propia por tenant, separada del
@@ -91,6 +95,7 @@ clientApp.use("*", async (c, next) => {
 });
 
 clientApp.route("/crm", crmApp);
+clientApp.route("/channels", channelApp);
 
 // Backlog de Agencia: Oscar detectó que /console mostraba las mismas
 // pestañas a TODOS los tenants sin importar su giro (ej. "Torneos" para un

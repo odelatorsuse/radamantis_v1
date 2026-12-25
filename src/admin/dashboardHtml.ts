@@ -632,19 +632,20 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         <h1 class="page-title">Plataforma</h1>
       </div>
     </div>
-    <p style="font-size:0.85rem;color:var(--text-muted)">Credenciales compartidas por TODOS los tenants — se configuran una sola vez aquí, nunca por cliente. Los conectores de cada cliente (incluida la conexión real con su Facebook/Instagram) se hacen desde el detalle de cada tenant, en "Conectores".</p>
+    <p style="font-size:0.85rem;color:var(--text-muted)">Credenciales compartidas por TODOS los tenants — se configuran una sola vez aquí, nunca por cliente. Cada cliente conecta después sus propias cuentas desde su consola, en "Canales", o tú desde el detalle del tenant, en "Conectores".</p>
 
     <h2 class="section-title">
       <span style="width:16px;height:16px;display:inline-flex;vertical-align:-3px;margin-right:2px"><svg viewBox="0 0 24 24" fill="#1877F2" xmlns="http://www.w3.org/2000/svg"><path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/></svg></span>
-      Meta (Facebook e Instagram)
+      Meta (WhatsApp, Facebook e Instagram)
     </h2>
     <div class="panel">
       <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Pasos en <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener" style="color:var(--primary)">developers.facebook.com/apps</a>:</p>
       <ol style="font-size:0.85rem;color:var(--text-muted);padding-left:18px;margin-top:0">
-        <li>Crear app → tipo "Negocio" → agregar el producto <strong>Messenger</strong>.</li>
-        <li>En Messenger → Webhooks, pega la URL y el Verify Token de abajo, suscribe el campo <code>messages</code>.</li>
-        <li>Vincula tu Instagram profesional a la misma Página (Configuración de la Página → Cuentas vinculadas).</li>
-        <li>Copia el App ID y el App Secret (Configuración → Básica) y pégalos abajo.</li>
+        <li>Crea una app de tipo "Negocio" y agrega <strong>WhatsApp</strong>, <strong>Messenger</strong>, <strong>Instagram</strong> y <strong>Inicio de sesión con Facebook para empresas</strong>. Copia abajo el App ID y el App Secret (Configuración, Básica).</li>
+        <li>En Webhooks pega la URL y el Verify Token de abajo. En <em>WhatsApp Business Account</em> suscribe <code>messages</code>, <code>message_template_status_update</code>, <code>template_category_update</code>, <code>user_preferences</code>, <code>account_update</code> y <code>smb_message_echoes</code>. En <em>Page</em> e <em>Instagram</em>, <code>messages</code> y <code>messaging_postbacks</code>.</li>
+        <li>En Inicio de sesión con Facebook para empresas, Configuración: activa el inicio de sesión con el SDK de JavaScript, agrega el dominio de este panel y la dirección de regreso de abajo.</li>
+        <li>En Configuraciones, crea una con la variación <strong>WhatsApp Embedded Signup</strong> y pega su ID abajo. Crea otra general con permisos de Páginas e Instagram para el segundo ID.</li>
+        <li>Verifica tu empresa y pide acceso avanzado en Revisión de la app: <code>whatsapp_business_messaging</code>, <code>whatsapp_business_management</code>, <code>pages_messaging</code>, <code>pages_show_list</code>, <code>pages_manage_metadata</code>, <code>instagram_basic</code> e <code>instagram_manage_messages</code>. Hasta entonces solo conectan las cuentas con un rol en la app.</li>
       </ol>
 
       <label style="font-size:0.8rem;color:var(--text-muted)">Webhook URL (pégala en Meta)</label>
@@ -653,7 +654,10 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         <button type="button" class="secondary" id="copyWebhookUrlBtn">Copiar</button>
       </div>
 
-      <form id="platformSettingsForm">
+      <label style="font-size:0.8rem;color:var(--text-muted)">Dirección de regreso (OAuth, pégala en Meta)</label>
+      <input id="platformOauthUrl" readonly style="width:100%;margin-bottom:10px;font-family:'Fira Code',monospace;font-size:0.78rem" />
+
+      <form id="platformSettingsForm" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:stretch">
         <div class="channel-field-group">
           <label>Verify Token (pégalo en Meta, no lo cambies si ya lo pegaste)</label>
           <div style="display:flex;gap:8px">
@@ -668,6 +672,14 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         <div class="channel-field-group">
           <label>App Secret</label>
           <input id="platformMetaAppSecret" placeholder="app secret (Configuración → Básica)" />
+        </div>
+        <div class="channel-field-group">
+          <label>ID de configuración de WhatsApp (activa el botón Conectar WhatsApp en la consola de los clientes)</label>
+          <input id="platformWhatsappConfigId" placeholder="id numérico de la configuración Embedded Signup" />
+        </div>
+        <div class="channel-field-group">
+          <label>ID de configuración de Páginas e Instagram (opcional)</label>
+          <input id="platformPagesConfigId" placeholder="vacío: se piden los permisos uno por uno" />
         </div>
         <button type="submit">Guardar</button>
       </form>
@@ -1150,11 +1162,14 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   // Meta se editan aquí — Oscar pidió explícitamente no depender de que
   // Claude los configure vía wrangler cada vez que arranca un canal nuevo.
   function loadPlatformSettings() {
+    document.getElementById("platformOauthUrl").value = window.location.origin + "/oauth/facebook/callback";
     document.getElementById("platformWebhookUrl").value = window.location.origin + "/webhook/meta";
     return api("/platform-settings").then(function (data) {
       document.getElementById("platformVerifyToken").value = data.metaVerifyToken || "";
       document.getElementById("platformMetaAppId").value = data.metaAppId || "";
       document.getElementById("platformMetaAppSecret").value = data.metaAppSecret || "";
+      document.getElementById("platformWhatsappConfigId").value = data.metaWhatsappConfigId || "";
+      document.getElementById("platformPagesConfigId").value = data.metaPagesConfigId || "";
     });
   }
 
@@ -1181,6 +1196,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       metaVerifyToken: document.getElementById("platformVerifyToken").value,
       metaAppId: document.getElementById("platformMetaAppId").value,
       metaAppSecret: document.getElementById("platformMetaAppSecret").value,
+      metaWhatsappConfigId: document.getElementById("platformWhatsappConfigId").value.trim(),
+      metaPagesConfigId: document.getElementById("platformPagesConfigId").value.trim(),
     };
     var msgEl = document.getElementById("platformSettingsMsg");
     api("/platform-settings", { method: "PUT", body: JSON.stringify(body) })

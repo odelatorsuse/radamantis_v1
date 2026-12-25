@@ -322,6 +322,10 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
       Sin respuesta
     </button>
     <div class="nav-section">Configuración</div>
+    <button class="nav-item" data-tab="canales">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7L12 6"/><path d="M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7L12 18"/></svg>
+      Canales
+    </button>
     <button class="nav-item" data-tab="salud">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h4l2-7 4 14 2-7h4"/></svg>
       Ajustes
@@ -358,6 +362,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     <section class="tab-view" id="tab-embudo"><div id="crm-embudo"></div></section>
     <section class="tab-view" id="tab-citas"><div id="crm-citas"></div></section>
     <section class="tab-view" id="tab-automatizacion"><div id="crm-automatizacion"></div></section>
+    <section class="tab-view" id="tab-canales"><div id="crm-canales"></div></section>
     <section class="tab-view" id="tab-difusiones"><div id="crm-difusiones"></div></section>
 
     <section class="tab-view" id="tab-conocimiento">
@@ -660,6 +665,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 </div>
 
 <script src="/crm/crm.js"></script>
+<script src="/crm/channels.js"></script>
 <script src="/crm/flows.js"></script>
 <script>
 (function initParticleField() {

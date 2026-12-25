@@ -7,7 +7,7 @@ import { handleReminderReply } from "./reminders";
 import { getBusinessName, type CrmSettings } from "./settings";
 import type { Contact, OutMessage } from "./types";
 
-const STOP = /^(baja|stop|darme de baja|dar de baja|no quiero (recibir )?(mas |más )?(mensajes|promociones))[\s.!]*$/i;
+const STOP = /^(baja|no m[aá]s promociones|stop|darme de baja|dar de baja|no quiero (recibir )?(mas |más )?(mensajes|promociones))[\s.!]*$/i;
 const START = /^(alta|darme de alta)[\s.!]*$/i;
 
 export const isOptOut = (text: string): boolean => STOP.test(text.trim());
@@ -43,7 +43,7 @@ export async function handleCrmInbound(
   const optedOut = isOptOut(input.text);
   if (optedOut || START.test(input.text.trim())) {
     await storeInbound();
-    await updateContact(db, contact.tenantId, contact.id, { optedOut });
+    await updateContact(db, contact.tenantId, contact.id, optedOut ? { optedOut } : { optIn: "alta" });
     await send({
       text: optedOut
         ? "Listo, ya no te enviaremos promociones. Tus recordatorios de cita siguen activos y puedes escribirnos cuando quieras. Para volver a recibirlas, escribe ALTA."

@@ -1,3 +1,5 @@
+import { GRAPH_API_VERSION } from "./graph";
+
 // Agencia (conectores Facebook/Instagram, autoservicio real): pegar
 // manualmente un Page Access Token obliga a cada cliente nuevo a entrar al
 // dashboard de Meta y sacarlo a mano — no es "fácil" para un dueño de
@@ -15,15 +17,16 @@
 // pages_messaging/instagram_manage_messages). El código no cambia cuando
 // eso pase, solo se destraba para más cuentas.
 
-const GRAPH_API_VERSION = "v21.0";
 const OAUTH_SCOPES = ["pages_show_list", "pages_messaging", "pages_manage_metadata", "instagram_basic", "instagram_manage_messages"].join(",");
 
-export function buildFacebookAuthUrl(appId: string, redirectUri: string, state: string): string {
+// configId: configuración de Facebook Login for Business, que ya trae los
+// permisos. Sin ella se usa el inicio de sesión clásico con scopes.
+export function buildFacebookAuthUrl(appId: string, redirectUri: string, state: string, configId?: string | null): string {
   const params = new URLSearchParams({
     client_id: appId,
     redirect_uri: redirectUri,
     state,
-    scope: OAUTH_SCOPES,
+    ...(configId ? { config_id: configId, override_default_response_type: "true" } : { scope: OAUTH_SCOPES }),
     response_type: "code",
   });
   return `https://www.facebook.com/${GRAPH_API_VERSION}/dialog/oauth?${params.toString()}`;
@@ -63,6 +66,7 @@ export interface ConnectedPage {
   pageName: string;
   pageAccessToken: string;
   instagramBusinessAccountId: string | null;
+  instagramUsername?: string;
 }
 
 // GET /me/accounts devuelve las Páginas que administra el usuario que
@@ -72,7 +76,7 @@ export interface ConnectedPage {
 // dueño del negocio no tiene que buscar ese ID a mano.
 export async function listManagedPages(longLivedUserToken: string): Promise<ConnectedPage[]> {
   const res = await fetch(
-    `https://graph.facebook.com/${GRAPH_API_VERSION}/me/accounts?access_token=${encodeURIComponent(longLivedUserToken)}`,
+    `https://graph.facebook.com/${GRAPH_API_VERSION}/me/accounts?limit=100&access_token=${encodeURIComponent(longLivedUserToken)}`,
   );
   if (!res.ok) throw new Error(`Meta (listar Páginas) falló: ${res.status} ${await res.text()}`);
   const data = (await res.json()) as { data: { id: string; name: string; access_token: string }[] };
@@ -80,14 +84,15 @@ export async function listManagedPages(longLivedUserToken: string): Promise<Conn
   return Promise.all(
     data.data.map(async (page) => {
       const igRes = await fetch(
-        `https://graph.facebook.com/${GRAPH_API_VERSION}/${page.id}?fields=instagram_business_account&access_token=${encodeURIComponent(page.access_token)}`,
+        `https://graph.facebook.com/${GRAPH_API_VERSION}/${page.id}?fields=instagram_business_account%7Bid,username%7D&access_token=${encodeURIComponent(page.access_token)}`,
       );
-      const igData = igRes.ok ? ((await igRes.json()) as { instagram_business_account?: { id: string } }) : {};
+      const igData = igRes.ok ? ((await igRes.json()) as { instagram_business_account?: { id: string; username?: string } }) : {};
       return {
         pageId: page.id,
         pageName: page.name,
         pageAccessToken: page.access_token,
         instagramBusinessAccountId: igData.instagram_business_account?.id ?? null,
+        ...(igData.instagram_business_account?.username ? { instagramUsername: igData.instagram_business_account.username } : {}),
       };
     }),
   );

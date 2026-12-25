@@ -1,21 +1,22 @@
 import { getChannelProvider } from "../channels/registry";
 import { appendMessage, type MessageSender } from "../messages";
 import { getChannelExternalId } from "../tenants";
+import type { SendReceipt } from "../channels/provider";
+import { findTemplateFor } from "./templates";
 import { fillVars, type VarContext } from "./vars";
 import { parseSqlTime, type Contact, type OutMessage } from "./types";
 
-// Canales donde Meta solo permite texto libre durante las 24 h siguientes al
-// último mensaje del cliente. Fuera de eso: plantilla aprobada (solo existe
-// en WhatsApp) o no se manda.
-const WINDOWED_CHANNELS = new Set(["whatsapp", "facebook", "instagram"]);
-const WINDOW_MS = 24 * 3600_000;
+const HOUR_MS = 3600_000;
 
+// Un canal desconocido (dado de baja del código) no bloquea por ventana: ya
+// falla antes, al no tener proveedor.
 export function isWindowOpen(contact: Contact, now: Date = new Date()): boolean {
-  if (!WINDOWED_CHANNELS.has(contact.channel)) return true;
-  return contact.lastInboundAt !== null && now.getTime() - parseSqlTime(contact.lastInboundAt).getTime() < WINDOW_MS;
+  const policy = getChannelProvider(contact.channel)?.policy;
+  if (!policy) return true;
+  return contact.lastInboundAt !== null && now.getTime() - parseSqlTime(contact.lastInboundAt).getTime() < policy.windowHours * HOUR_MS;
 }
 
-export type DeliveryResult = { ok: true } | { ok: false; reason: string; permanent: boolean };
+export type DeliveryResult = { ok: true; messageId?: string } | { ok: false; reason: string; permanent: boolean };
 
 // Texto que se guarda en el historial: incluye los botones para que el
 // negocio y la IA sepan qué opciones vio el cliente.
@@ -39,13 +40,22 @@ export async function deliver(
 
   try {
     let transcript = transcriptOf(msg);
-    if (isWindowOpen(contact)) {
+    let receipt: SendReceipt | void;
+    const open = isWindowOpen(contact);
+    if (!open && opts.marketing && provider.policy?.marketingOptIn && !contact.optInAt) {
+      return { ok: false, reason: "No ha dado permiso para recibir promociones", permanent: true };
+    }
+    const template = open || !provider.sendTemplate ? null : (msg.template ?? (msg.source ? await findTemplateFor(db, contact.tenantId, msg.source) : null));
+    if (open) {
       if (msg.photoUrl && provider.sendPhoto) await provider.sendPhoto(externalId, contact.chatId, msg.photoUrl);
-      await sendWithButtons(provider, externalId, contact.chatId, msg);
-    } else if (msg.template && provider.sendTemplate) {
-      const params = msg.template.params.map((p) => fillVars(p, opts.vars).replace(/\s+/g, " ").trim() || "-");
-      await provider.sendTemplate(externalId, contact.chatId, { ...msg.template, params });
-      transcript = `${msg.text}\n(enviado con la plantilla ${msg.template.name})`;
+      receipt = await sendWithButtons(provider, externalId, contact.chatId, msg);
+    } else if (template && provider.sendTemplate) {
+      const params = template.params.map((p) => fillVars(p, opts.vars).replace(/\s+/g, " ").trim() || "-");
+      // Los botones de la plantilla que coinciden con los del mensaje llevan
+      // el mismo identificador: tocarlos sigue el flujo igual que en el chat.
+      const payloads = (template.buttons ?? []).map((title, i) => msg.buttons?.find((b) => b.title === title)?.id ?? `t:${i}`);
+      receipt = await provider.sendTemplate(externalId, contact.chatId, { name: template.name, language: template.language, params, buttonPayloads: payloads });
+      transcript = `${transcript}\n(enviado con la plantilla ${template.name})`;
     } else {
       return { ok: false, reason: "Pasaron más de 24 h desde su último mensaje y no hay plantilla aprobada", permanent: true };
     }
@@ -54,7 +64,7 @@ export async function deliver(
       { tenantId: contact.tenantId, channel: contact.channel, chatId: contact.chatId },
       { role: "assistant", content: transcript, sentBy: opts.sentBy },
     );
-    return { ok: true };
+    return { ok: true, messageId: receipt?.id };
   } catch (err) {
     const message = (err as Error).message;
     // Un corte de red llega como texto interno del runtime: al dueño no le dice nada.
@@ -68,10 +78,10 @@ export async function sendWithButtons(
   externalId: string,
   chatId: string,
   msg: OutMessage,
-): Promise<void> {
-  if (!msg.buttons?.length) await provider.sendMessage(externalId, chatId, msg.text);
-  else if (provider.sendButtons) await provider.sendButtons(externalId, chatId, msg.text, msg.buttons);
-  else await provider.sendMessage(externalId, chatId, numberedOptions(msg));
+): Promise<SendReceipt | void> {
+  if (!msg.buttons?.length) return provider.sendMessage(externalId, chatId, msg.text);
+  if (provider.sendButtons) return provider.sendButtons(externalId, chatId, msg.text, msg.buttons);
+  return provider.sendMessage(externalId, chatId, numberedOptions(msg));
 }
 
 export function numberedOptions(msg: OutMessage): string {

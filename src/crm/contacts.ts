@@ -13,12 +13,14 @@ interface ContactRow {
   stage: string;
   source: string;
   opted_out_at: string | null;
+  opt_in_at: string | null;
+  opt_in_source: string | null;
   last_inbound_at: string | null;
   created_at: string;
 }
 
 const CONTACT_COLUMNS =
-  "c.id, c.tenant_id, c.channel, c.chat_id, c.name, c.phone, c.email, c.stage, c.source, c.opted_out_at, c.last_inbound_at, c.created_at";
+  "c.id, c.tenant_id, c.channel, c.chat_id, c.name, c.phone, c.email, c.stage, c.source, c.opted_out_at, c.opt_in_at, c.opt_in_source, c.last_inbound_at, c.created_at";
 
 function mapContact(r: ContactRow): Contact {
   return {
@@ -32,6 +34,8 @@ function mapContact(r: ContactRow): Contact {
     stage: r.stage,
     source: r.source,
     optedOutAt: r.opted_out_at,
+    optInAt: r.opt_in_at,
+    optInSource: r.opt_in_source,
     lastInboundAt: r.last_inbound_at,
     createdAt: r.created_at,
   };
@@ -44,7 +48,8 @@ export async function touchInbound(
   ref: ConversationRef,
   profileName?: string | null,
 ): Promise<{ contact: Contact; isNew: boolean }> {
-  const phone = ref.channel === "whatsapp" ? ref.chatId : null;
+  // Sin teléfono compartido, WhatsApp identifica a la persona con otra clave.
+  const phone = ref.channel === "whatsapp" && /^\d+$/.test(ref.chatId) ? ref.chatId : null;
   const inserted = await db
     .prepare(
       `INSERT INTO contacts (tenant_id, channel, chat_id, name, phone, last_inbound_at)
@@ -65,6 +70,36 @@ export async function touchInbound(
   const contact = await getContactByRef(db, ref);
   if (!contact) throw new Error("No se pudo registrar el contacto");
   return { contact, isNew };
+}
+
+// WhatsApp manda teléfono, BSUID o ambos según la persona. Devuelve la llave
+// con la que ya la conocemos y recuerda la otra, para no duplicarla el día
+// que deje de compartir su teléfono.
+export async function resolveChatId(db: D1Database, tenantId: string, channel: string, senderId: string, altId?: string): Promise<string> {
+  if (!altId || altId === senderId) {
+    const row = await db
+      .prepare("SELECT chat_id FROM contacts WHERE tenant_id = ? AND channel = ? AND alt_id = ? LIMIT 1")
+      .bind(tenantId, channel, senderId)
+      .first<{ chat_id: string }>();
+    return row?.chat_id ?? senderId;
+  }
+  const { results } = await db
+    .prepare("SELECT id, chat_id, alt_id FROM contacts WHERE tenant_id = ? AND channel = ? AND (chat_id IN (?, ?) OR alt_id = ?)")
+    .bind(tenantId, channel, senderId, altId, altId)
+    .all<{ id: number; chat_id: string; alt_id: string | null }>();
+  const known = results.find((r) => r.chat_id === senderId) ?? results[0];
+  if (!known) return senderId;
+  if (known.alt_id !== altId || known.chat_id !== senderId) {
+    await db
+      .prepare("UPDATE contacts SET alt_id = ?, phone = COALESCE(phone, ?) WHERE id = ?")
+      .bind(altId, /^\d+$/.test(senderId) ? senderId : null, known.id)
+      .run();
+  }
+  return known.chat_id;
+}
+
+export async function linkAltId(db: D1Database, tenantId: string, channel: string, chatId: string, altId: string): Promise<void> {
+  await db.prepare("UPDATE contacts SET alt_id = ? WHERE tenant_id = ? AND channel = ? AND chat_id = ? AND alt_id IS NULL").bind(altId, tenantId, channel, chatId).run();
 }
 
 export async function getContactByRef(db: D1Database, ref: ConversationRef): Promise<Contact | null> {
@@ -89,6 +124,8 @@ export interface ContactPatch {
   email?: string | null;
   stage?: string;
   optedOut?: boolean;
+  // Medio por el que aceptó recibir promociones.
+  optIn?: string;
 }
 
 export async function updateContact(db: D1Database, tenantId: string, id: number, patch: ContactPatch): Promise<void> {
@@ -104,7 +141,11 @@ export async function updateContact(db: D1Database, tenantId: string, id: number
     sets.push("stage = ?");
     params.push(patch.stage);
   }
-  if (patch.optedOut !== undefined) sets.push(`opted_out_at = ${patch.optedOut ? "COALESCE(opted_out_at, datetime('now'))" : "NULL"}`);
+  if (patch.optIn) {
+    sets.push("opt_in_at = COALESCE(opt_in_at, datetime('now')), opt_in_source = COALESCE(opt_in_source, ?), opted_out_at = NULL");
+    params.push(patch.optIn);
+  } else if (patch.optedOut) sets.push("opt_in_at = NULL, opt_in_source = NULL");
+  if (patch.optedOut !== undefined && !patch.optIn) sets.push(`opted_out_at = ${patch.optedOut ? "COALESCE(opted_out_at, datetime('now'))" : "NULL"}`);
   if (sets.length === 0) return;
   await db
     .prepare(`UPDATE contacts SET ${sets.join(", ")}, updated_at = datetime('now') WHERE tenant_id = ? AND id = ?`)
@@ -266,6 +307,20 @@ export function buildSegmentWhere(tenantId: string, segment: Segment): { where: 
   return { where: clauses.join(" AND "), params };
 }
 
+// El negocio declara que estas personas ya le dieron permiso (formulario,
+// recepción, contrato). Nunca revive a quien pidió la baja.
+export async function recordConsent(db: D1Database, tenantId: string, segment: Segment): Promise<number> {
+  const { where, params } = buildSegmentWhere(tenantId, segment);
+  const res = await db
+    .prepare(
+      `UPDATE contacts SET opt_in_at = datetime('now'), opt_in_source = 'declarado'
+       WHERE id IN (SELECT c.id FROM contacts c WHERE ${where} AND c.opt_in_at IS NULL AND c.opted_out_at IS NULL)`,
+    )
+    .bind(...params)
+    .run();
+  return res.meta.changes;
+}
+
 export interface ContactListItem extends Contact {
   tags: string[];
   fields: Record<string, string>;
@@ -370,7 +425,8 @@ export async function importContacts(
     statements.push(
       db
         .prepare(
-          `INSERT INTO contacts (tenant_id, channel, chat_id, name, phone, email, source) VALUES (?, 'whatsapp', ?, ?, ?, ?, 'importado')
+          `INSERT INTO contacts (tenant_id, channel, chat_id, name, phone, email, source, opt_in_at, opt_in_source)
+           VALUES (?, 'whatsapp', ?, ?, ?, ?, 'importado', datetime('now'), 'importado')
            ON CONFLICT (tenant_id, channel, chat_id) DO NOTHING`,
         )
         .bind(tenantId, chatId, row.name?.trim() || null, chatId, row.email?.trim() || null),

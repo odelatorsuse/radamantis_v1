@@ -4,6 +4,7 @@ import { getContactByRef, getFields } from "./crm/contacts";
 import { deliver } from "./crm/outbound";
 import { appointmentVars } from "./crm/reminders";
 import { getCrmSettings } from "./crm/settings";
+import { FOLLOWUP_TEXT } from "./crm/templates";
 import { appendMessage } from "./messages";
 import { getChannelExternalId, getTenantSettings } from "./tenants";
 
@@ -55,7 +56,7 @@ export async function runNoShowSweep(db: D1Database, now: Date = new Date()): Pr
           businessName: tenantName,
           extra: appointmentVars(appt.startUtc, tenantSettings.timezone, null),
         };
-        const sent = await deliver(db, contact, { text: message, template: crm.followupTemplate }, { sentBy: "reminder", marketing: false, vars });
+        const sent = await deliver(db, contact, { text: message, template: crm.followupTemplate, source: FOLLOWUP_TEXT }, { sentBy: "reminder", marketing: false, vars });
         if (!sent.ok) throw new Error(sent.reason);
         await markNoShowFollowupSent(db, appt.id);
         result.sent += 1;

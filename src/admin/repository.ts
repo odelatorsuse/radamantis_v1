@@ -291,6 +291,8 @@ const TENANT_SCOPED_TABLES = [
   "broadcasts",
   "appointment_reminders",
   "crm_settings",
+  "wa_templates",
+  "pending_connections",
   "contacts",
 ];
 

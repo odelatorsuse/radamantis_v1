@@ -301,8 +301,9 @@ requieren un mensaje real de Telegram para probarse.
 
 ## Lo que este Skill NO hace (a propósito)
 
-- No gestiona canales sin adaptador real (WhatsApp/Messenger/Instagram)
-  — no existen todavía, ver `/channels/supported`.
+- No conecta WhatsApp, Instagram ni Facebook por el cliente: lo hace el
+  dueño en `/console`, pestaña Canales, con un botón. Las credenciales de
+  Meta de la plataforma van en `/admin`, pestaña Plataforma.
 - No expone ni gestiona `/api/client/*` (eso es autoservicio del dueño
   del negocio desde `/console`, con su propio login — este Skill es
   para el super-admin).

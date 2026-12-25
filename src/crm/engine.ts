@@ -50,7 +50,7 @@ async function evaluate(db: D1Database, contact: Contact, node: Extract<FlowNode
     case "stage_is":
       return contact.stage === (node.value || node.key);
     default: {
-      const builtin: Record<string, string | null> = { nombre: contact.name, telefono: contact.phone, correo: contact.email };
+      const builtin: Record<string, string | null> = { nombre: contact.name, telefono: contact.phone, correo: contact.email, permiso_promociones: contact.optInAt };
       const value = node.key in builtin ? builtin[node.key] : (await getFields(db, contact.id))[node.key];
       if (node.operator === "field_filled") return Boolean(value);
       return (value ?? "").toLowerCase() === (node.value ?? "").trim().toLowerCase();
@@ -72,6 +72,8 @@ async function runAction(ctx: FlowContext, node: Extract<FlowNode, { type: "acti
     case "set_stage":
       contact.stage = value || node.key || contact.stage;
       return updateContact(db, contact.tenantId, contact.id, { stage: contact.stage });
+    case "opt_in":
+      return updateContact(db, contact.tenantId, contact.id, { optIn: "conversacion" });
     case "handoff": {
       const ref = { tenantId: contact.tenantId, channel: contact.channel, chatId: contact.chatId };
       await createHandoff(db, ref, value || "Un flujo pidió atención humana");
@@ -110,7 +112,7 @@ export async function runFrom(ctx: FlowContext, flow: Flow, runId: number, nodeI
       switch (node.type) {
         case "message": {
           const buttons = node.buttons?.map((b, i) => ({ id: buttonId(runId, node.id, i), title: b.title.trim() }));
-          await ctx.send({ text: fillVars(node.text, vars), buttons, photoUrl: node.photoUrl, template: node.template });
+          await ctx.send({ text: fillVars(node.text, vars), buttons, photoUrl: node.photoUrl, template: node.template, source: node.text });
           if (buttons?.length) {
             await saveRun(db, runId, "waiting_reply", node.id);
             return { kind: "stop" };

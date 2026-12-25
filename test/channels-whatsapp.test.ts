@@ -14,7 +14,7 @@ describe("buildWhatsAppExternalId / parseWhatsAppExternalId", () => {
 
 describe("whatsappChannelProvider.sendMessage", () => {
   it("separa phoneNumberId/accessToken del externalId compuesto y llama al Send API real", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: "wamid.1" }] }) });
     vi.stubGlobal("fetch", fetchMock);
 
     const externalId = buildWhatsAppExternalId({ phoneNumberId: "pnid-1", accessToken: "token-1", wabaId: "waba-1" });
@@ -29,7 +29,7 @@ describe("whatsappChannelProvider.sendMessage", () => {
 
 describe("whatsappChannelProvider.sendPhoto", () => {
   it("usa el mismo externalId compuesto para mandar una imagen", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: "wamid.1" }] }) });
     vi.stubGlobal("fetch", fetchMock);
 
     const externalId = buildWhatsAppExternalId({ phoneNumberId: "pnid-1", accessToken: "token-1", wabaId: "waba-1" });

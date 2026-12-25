@@ -38,6 +38,8 @@ Mercado objetivo: veterinarias, consultorios y clínicas, pediatría, nutrición
 1. `wrangler d1 migrations apply radamantis --remote` (0037 y 0038). Van antes que el código: el agente ya escribe en esas tablas.
 2. `wrangler deploy` (incluye los archivos de `public/`).
 
+Sin computadora: en GitHub, Actions, "Publicar en producción", Run workflow (`.github/workflows/deploy.yml`). Nunca corre solo y solo publica `main`. "Solo revisar" comprueba cuenta, base y migraciones sin cambiar nada; "Publicar" hace además los dos pasos de arriba, en ese orden. Necesita el secreto `CLOUDFLARE_DEPLOY_TOKEN` del repositorio, con permisos Workers Scripts: Edit y D1: Edit. Es distinto del `CLOUDFLARE_API_TOKEN` del Worker, que solo lee analíticas.
+
 ## Activar WhatsApp, Instagram y Facebook
 
 Una sola vez, en `/admin`, pestaña Plataforma: ahí están los pasos en Meta y los campos. Hasta que Meta apruebe la app solo conectan cuentas con un rol en ella; mientras, WhatsApp también acepta los datos escritos a mano.

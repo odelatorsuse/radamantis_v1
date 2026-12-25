@@ -365,7 +365,7 @@ export async function deleteContact(db: D1Database, contact: Contact): Promise<v
     ),
     // Derecho de cancelación (LFPDPPP): borrar a la persona incluye su
     // conversación, no solo la ficha.
-    ...["messages", "handoffs", "lead_reengagement"].map((table) =>
+    ...["messages", "handoffs", "lead_reengagement", "chat_media"].map((table) =>
       db.prepare(`DELETE FROM ${table} WHERE tenant_id = ? AND channel = ? AND chat_id = ?`).bind(tenantId, channel, chatId),
     ),
     db

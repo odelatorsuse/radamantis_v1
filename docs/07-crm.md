@@ -16,6 +16,7 @@ Mercado objetivo: veterinarias, consultorios y clínicas, pediatría, nutrición
 | Plantillas | `src/crm/templates.ts` | Traduce las `{{variables}}` del CRM al formato de Meta, valida antes de mandar y sincroniza el estado. |
 | Kits por giro | `src/crm/kits.ts` | Etapas, datos y plantillas de arranque. Un giro nuevo es una entrada más. |
 | API | `src/crm/routes.ts` | `/api/client/crm/*`; el tenant sale solo de la sesión. |
+| Imágenes de la Bandeja | `src/chatMedia.ts` | El negocio adjunta JPG o PNG; se guardan en D1 y el canal las descarga de `/media/:id`, pública con id imposible de adivinar. El sitio web no recibe imágenes. |
 | Interfaz | `public/crm/*` | Archivos estáticos reales (Workers Assets), no template literals. |
 
 ## Reglas
@@ -35,7 +36,7 @@ Mercado objetivo: veterinarias, consultorios y clínicas, pediatría, nutrición
 
 ## Desplegar
 
-1. `wrangler d1 migrations apply radamantis --remote` (0037 y 0038). Van antes que el código: el agente ya escribe en esas tablas.
+1. `wrangler d1 migrations apply radamantis --remote` (0037 a 0039). Van antes que el código: el agente ya escribe en esas tablas.
 2. `wrangler deploy` (incluye los archivos de `public/`).
 
 ## Activar WhatsApp, Instagram y Facebook

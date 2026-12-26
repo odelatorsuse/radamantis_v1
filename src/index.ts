@@ -27,6 +27,7 @@ import { PADEL_SCREEN_HTML } from "./padelScreenHtml";
 import { PADEL_VICTORIAS_HTML } from "./padelVictoriesHtml";
 import { answerTelegramCallback, downloadTelegramFile, extractIncomingMessage, sendTelegramMessage } from "./telegram";
 import { getTenantSettings, resolveTenant } from "./tenants";
+import { connectApp } from "./connectLink";
 import { verifyOAuthState } from "./session";
 import { WIDGET_JS, widgetApp } from "./widget";
 
@@ -64,6 +65,9 @@ app.get("/admin", (c) => c.html(DASHBOARD_HTML));
 // ADMIN_API_KEY compartido.
 app.route("/api/client", clientApp);
 app.get("/console", (c) => c.html(CONSOLE_HTML));
+// Página de un solo botón (public/conectar/) para que el dueño conecte su
+// WhatsApp con un enlace firmado, sin entrar a la consola.
+app.route("/api/conectar", connectApp);
 
 // Público a propósito: Telegram y Meta descargan de aquí las imágenes que el
 // negocio adjunta en la Bandeja (ver src/chatMedia.ts).

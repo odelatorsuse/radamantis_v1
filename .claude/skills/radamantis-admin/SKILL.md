@@ -130,10 +130,16 @@ alta si ya sabes los nombres.
 ```bash
 curl -s "$RADAMANTIS_BASE_URL/api/admin/channels/supported" -H "Authorization: Bearer $RADAMANTIS_ADMIN_API_KEY"
 ```
-Hoy solo devuelve Telegram — WhatsApp/Messenger/Instagram no están
-construidos todavía (bloqueados por falta de credenciales Meta, ver
-`docs/06-roadmap-agencia.md`). No prometas un canal que no aparezca
-aquí.
+No prometas un canal que no aparezca aquí.
+
+**Que el cliente conecte su WhatsApp (camino normal):**
+```bash
+curl -s -X POST "$RADAMANTIS_BASE_URL/api/admin/tenants/<id>/connect-link" -H "Authorization: Bearer $RADAMANTIS_ADMIN_API_KEY"
+```
+Devuelve `url` (vence en 30 días), `qrSvg` y `ready`. El dueño abre el
+enlace en su teléfono y conecta el número que ya usa en WhatsApp
+Business. Con `ready: false` falta la App de Meta en `/admin`, pestaña
+Plataforma: no mandes el enlace todavía. Dáselo solo al dueño del número.
 
 **Vincular un canal (registra el webhook automáticamente):**
 ```bash
@@ -302,7 +308,7 @@ requieren un mensaje real de Telegram para probarse.
 ## Lo que este Skill NO hace (a propósito)
 
 - No conecta WhatsApp, Instagram ni Facebook por el cliente: lo hace el
-  dueño en `/console`, pestaña Canales, con un botón. Las credenciales de
+  dueño en `/console`, pestaña Canales, o con el enlace de WhatsApp. Las credenciales de
   Meta de la plataforma van en `/admin`, pestaña Plataforma.
 - No expone ni gestiona `/api/client/*` (eso es autoservicio del dueño
   del negocio desde `/console`, con su propio login — este Skill es

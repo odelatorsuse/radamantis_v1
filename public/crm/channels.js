@@ -131,61 +131,33 @@
     );
   }
 
-  // --- WhatsApp: ventana de registro de Meta -----------------------------
+  // --- WhatsApp: ventana de registro de Meta (wa-signup.js) -------------
 
-  let sdk = null;
-  function preloadFacebook() {
-    if (sdk) return sdk;
-    sdk = new Promise((resolve, reject) => {
-      window.fbAsyncInit = () => {
-        window.FB.init({ appId: state.meta.appId, autoLogAppEvents: false, xfbml: false, version: state.meta.version });
-        resolve(window.FB);
-      };
-      const script = h("script", { src: "https://connect.facebook.net/es_LA/sdk.js", crossorigin: "anonymous" });
-      script.async = true;
-      script.onerror = () => {
-        sdk = null;
-        script.remove();
-        reject(new Error("No se pudo abrir la ventana de Meta. Revisa si tu navegador bloquea Facebook"));
-      };
-      document.head.append(script);
-    });
-    return sdk;
+  const preloadFacebook = () => window.RadSignup.preload(state.meta);
+
+  async function launchSignup(newNumber, close) {
+    const authorization = await window.RadSignup.launch(state.meta, { newNumber });
+    toast("Terminando la conexión…");
+    finish(await send("POST", "/channels/whatsapp/signup", authorization), close);
   }
 
-  // Meta avisa por mensaje qué cuenta y número se eligieron, y aparte
-  // entrega el código de autorización.
-  let session = {};
-  window.addEventListener("message", (e) => {
-    if (!/^https:\/\/([\w-]+\.)*facebook\.com$/.test(e.origin)) return;
-    try {
-      const data = JSON.parse(e.data);
-      if (data.type === "WA_EMBEDDED_SIGNUP") session = { event: data.event, ...data.data };
-    } catch {
-      // Otros mensajes del SDK no son JSON.
-    }
-  });
-
-  async function launchSignup(sharedWithApp, close) {
-    const FB = await preloadFacebook();
-    session = {};
-    const code = await new Promise((resolve) =>
-      FB.login((response) => resolve(response.authResponse && response.authResponse.code), {
-        config_id: state.meta.whatsappConfigId,
-        response_type: "code",
-        override_default_response_type: true,
-        extras: { setup: {}, sessionInfoVersion: "3", ...(sharedWithApp ? { featureType: "whatsapp_business_app_onboarding" } : {}) },
-      }),
+  function moveToBusiness(c) {
+    const guide = window.RadWaGuide;
+    modal("Pasa tu número a WhatsApp Business", (close) =>
+      h(
+        "div",
+        { class: "c-stack" },
+        h("p", { class: "c-muted" }, "Es la app oficial y gratuita de WhatsApp para negocios. Conservas tu mismo número y tus chats."),
+        stepList([...guide.steps, "Vuelve aquí y toca Conectar mi número actual."]),
+        h("ul", { class: "c-muted" }, guide.notes.map((note) => h("li", {}, note))),
+        h(
+          "div",
+          { class: "c-row" },
+          h("a", { class: "btn-primary", href: guide.storeUrl(), target: "_blank", rel: "noopener" }, "Instalar WhatsApp Business"),
+          button("Volver", () => (close(), whatsappForm(c))),
+        ),
+      ),
     );
-    if (!code) throw new Error(session.error_message || "No se terminó la conexión con Meta. Puedes intentarlo de nuevo");
-    toast("Terminando la conexión…");
-    const result = await send("POST", "/channels/whatsapp/signup", {
-      code,
-      wabaId: session.waba_id,
-      phoneNumberId: session.phone_number_id,
-      sharedWithApp: sharedWithApp || session.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
-    });
-    finish(result, close);
   }
 
   function whatsappForm(c) {
@@ -198,16 +170,18 @@
         h(
           "div",
           { class: "c-choice" },
-          h("strong", {}, "El que ya uso en la app WhatsApp Business"),
-          h("p", { class: "c-muted" }, "Sigues contestando desde tu teléfono y el asistente trabaja en el mismo número. Si contestas tú, él se calla en ese chat."),
-          button("Conectar mi número actual", () => launchSignup(true, close), "btn-primary"),
+          h("strong", {}, "El que ya uso con mis clientes"),
+          h("p", { class: "c-muted" }, "Conservas tu número y tus chats, y sigues contestando desde tu teléfono. Si contestas tú, el asistente se calla en ese chat."),
+          h("p", {}, "¿Usas WhatsApp normal? Primero pasa tu número a WhatsApp Business."),
+          button("Ver cómo pasarlo", () => (close(), moveToBusiness(c))),
+          button("Conectar mi número actual", () => launchSignup(false, close), "btn-primary"),
         ),
         h(
           "div",
           { class: "c-choice" },
           h("strong", {}, "Un número nuevo"),
           h("p", { class: "c-muted" }, "Uno que no esté en ninguna app de WhatsApp y que pueda recibir un SMS o una llamada."),
-          button("Registrar número nuevo", () => launchSignup(false, close)),
+          button("Registrar número nuevo", () => launchSignup(true, close)),
         ),
         h("p", { class: "c-muted" }, "Se abre una ventana de Meta. Entra con el Facebook de tu negocio y sigue los pasos."),
         h("div", {}, h("button", { type: "button", class: "c-link", onClick: () => (close(), fieldsForm(c)) }, "Ya tengo los datos de mi cuenta y prefiero escribirlos")),

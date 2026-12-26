@@ -107,7 +107,7 @@ No avanzar de etapa sin pasar la prueba de aceptación de la etapa actual.
 ## Identidad visual
 - Nombre interno del proyecto: Radamantis (nombre comercial se define después, no unificar todavía).
 - Paleta cliente (Telegram, futuras landing/booking): opción A — calidez terracota. Primario `#D85A30`, fondo `#FAECE7`, acento `#639922`, texto `#712B13`.
-- `/admin` y `/console` comparten `public/ui/theme.css`: obsidiana `#080B11`, acción `#2563EB`, acento `#00F2FE`, en línea `#10B981`.
+- `/admin`, `/console` y `/conectar` comparten `public/ui/theme.css`: tema claro inicial con el estilo de commbox.io (tinta `#161313`, azul `#006BDC`, Inter Tight, píldoras); el oscuro es la obsidiana `#080B11` del handover.
 - Detalle completo (todas las opciones evaluadas) en `docs/identidad-visual.md`.
 
 ## Documentos de referencia

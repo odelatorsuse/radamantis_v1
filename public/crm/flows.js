@@ -43,12 +43,24 @@
 
   // --- Lista -------------------------------------------------------------
 
+  const create = () => openEditor({ name: "Nueva automatización", active: false, triggerType: "keyword", triggerConfig: { keywords: [] }, startNode: null, nodes: [] });
+
+  const TRIGGER_ICONS = {
+    welcome: K.ICONS.chat,
+    keyword: "M4 9h16M4 15h16M10 4L8 20M16 4l-2 16",
+    appointment_booked: K.ICONS.calendar,
+    date_field: K.ICONS.bell,
+    tag_added: "M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 7.5h.01",
+    manual: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
+  };
+  const title = (f) => h("div", { class: "c-person c-grow" }, K.badge(TRIGGER_ICONS[f.triggerType]), h("div", {}, h("h3", {}, f.name), h("div", { class: "c-muted" }, describeTrigger(f))));
+
   async function load() {
     const [{ flows, templates }, settings] = await Promise.all([K.api("/crm/flows"), K.api("/crm/settings")]);
     Object.assign(K.settings, settings);
     const available = templates.filter((t) => !t.installed);
     fill($("crm-automatizacion"),
-      head("Automatización", "Conversaciones que corren solas. Si el cliente se sale del guion, contesta el asistente.", button("Crear desde cero", () => openEditor({ name: "Nueva automatización", active: false, triggerType: "keyword", triggerConfig: { keywords: [] }, startNode: null, nodes: [] }), "btn-primary")),
+      head("Automatización", "Conversaciones que corren solas. Si el cliente se sale del guion, contesta el asistente.", button("Crear desde cero", create, "btn-primary")),
       flows.length > 0 &&
         h(
           "div",
@@ -57,8 +69,7 @@
             h(
               "div",
               { class: "panel" },
-              h("div", { class: "c-row nowrap", style: "justify-content:space-between;align-items:flex-start" }, h("h3", { class: "c-grow" }, f.name), h("input", { type: "checkbox", class: "c-switch", checked: f.active, "aria-label": `Activar ${f.name}`, onChange: (e) => toggle(f, e.target) })),
-              h("div", { class: "c-muted" }, describeTrigger(f)),
+              h("div", { class: "c-row nowrap", style: "align-items:flex-start" }, title(f), h("input", { type: "checkbox", class: "c-switch", checked: f.active, "aria-label": `Activar ${f.name}`, onChange: (e) => toggle(f, e.target) })),
               h("div", { class: "c-muted", style: "margin-top:auto" }, f.stats.started ? `${f.stats.started} iniciadas · ${f.stats.completed} terminadas · ${f.stats.active} en curso${f.stats.failed ? ` · ${f.stats.failed} con error` : ""}` : "Aún no se ha usado"),
               h("div", { class: "c-row" }, button("Editar", () => openEditor(f), "btn-secondary c-small"), button("Borrar", async () => { if (!confirm(`¿Borrar «${f.name}» y su historial de uso?`)) return; await send("DELETE", `/crm/flows/${f.id}`); await load(); }, "btn-danger c-small")),
             ),
@@ -73,8 +84,7 @@
             h(
               "div",
               { class: "panel" },
-              h("h3", {}, t.name),
-              h("div", { class: "c-muted" }, describeTrigger(t)),
+              title(t),
               h("p", { class: "c-bubble", style: "margin:0" }, K.sampleVars((t.nodes.find((n) => n.text) || { text: "" }).text)),
               h("div", { class: "c-row", style: "margin-top:auto" }, button("Activar", async () => { await send("POST", "/crm/flows", { ...t, active: true }); toast(`«${t.name}» está activa`); await load(); }, "btn-primary c-small"), button("Revisar antes", () => openEditor({ ...t, active: false }), "btn-secondary c-small")),
             ),
@@ -424,5 +434,5 @@
     paint();
   }
 
-  window.RadFlows = { load };
+  window.RadFlows = { load, create };
 })();

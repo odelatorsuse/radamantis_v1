@@ -1,129 +1,149 @@
 // Etapa 10 (consola del cliente, D10): superficie separada del panel de
 // super-admin. Superficies, bordes, estados y tipografía salen de
-// public/ui/theme.css, compartido con /admin; aquí solo viven el acento
-// (--primary, que "Mi marca" reemplaza por el color del negocio) y --cta.
-// --cta lleva texto blanco encima: con marca propia se oscurece el color
-// elegido para que siga siendo legible. Consume exclusivamente
-// /api/client/* (auth por sesión propia, no ADMIN_API_KEY).
+// public/ui/theme.css, compartido con /admin; aquí viven la estructura (menú,
+// barra superior, barra inferior en teléfono), el acento (--primary, que "Mi
+// marca" reemplaza por el color del negocio) y --cta, que lleva texto blanco:
+// con marca propia se oscurece para que siga siendo legible. Consume
+// exclusivamente /api/client/* (auth por sesión propia, no ADMIN_API_KEY).
 export const CONSOLE_HTML = `<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Radamantis · Mi consola</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter+Tight:wght@400..700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --primary: #00F2FE;
-    --accent: #3B82F6;
+    --primary: #3B82F6;
+    --accent: #00F2FE;
     --gold: #E8C25A;
+    --side: 236px;
+    --bar: 56px;
   }
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; color: var(--text); font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; min-height: 100vh; }
-  h1, h2, h3 { font-family: var(--font); font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+  body { margin: 0; color: var(--text); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; min-height: 100vh; }
+  h1, h2 { font-weight: 400; }
+  h1, h2, h3 { margin: 0; }
   button { font-family: inherit; cursor: pointer; }
   input, textarea, select { font-family: inherit; }
   svg { display: block; }
-  ::placeholder { color: var(--text-muted); opacity: 0.65; }
-  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 16%, transparent); border-radius: 4px; }
+  ::placeholder { color: var(--text-muted); opacity: 0.75; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--surface-alt); border-radius: 8px; }
-  ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--primary) 35%, transparent); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
 
-  #bgCanvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
-  #authGate, .shell { position: relative; z-index: 1; }
+  /* Entrada: el formulario a la izquierda, para qué sirve a la derecha. */
+  #authGate { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+  .auth-form { display: flex; flex-direction: column; justify-content: center; width: min(360px, 100% - 40px); margin: 0 auto; padding: 40px 0; }
+  .auth-form h1 { font-size: 2.1rem; line-height: 1.15; margin: 28px 0 4px; }
+  .auth-side { margin: 16px 16px 16px 0; border-radius: 28px; display: grid; place-content: center; gap: 22px; padding: 48px; }
+  .auth-side h2 { font-size: 2.7rem; line-height: 1.1; max-width: 20ch; text-wrap: balance; }
+  .auth-side ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; color: var(--text); max-width: 44ch; font-size: 0.95rem; }
+  .auth-side li { display: grid; grid-template-columns: 20px 1fr; gap: 12px; }
+  .auth-side li svg { width: 20px; height: 20px; color: var(--primary); }
 
-  .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.6s ease, transform 0.6s ease; }
-  .reveal.revealed { opacity: 1; transform: none; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand .mark, .brand img.brand-logo { width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0; object-fit: cover; }
+  .brand .mark { display: grid; place-items: center; background: var(--cta); color: #fff; font-weight: 700; font-size: 0.8rem; }
+  .brand > span:last-child { font-weight: 600; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  #authGate { max-width: 420px; margin: 8vh auto; padding: 40px 20px; border-radius: 28px; animation: authIn 0.7s cubic-bezier(.2,.8,.2,1); }
-  @keyframes authIn { from { opacity: 0; transform: translateY(24px) scale(0.98); } to { opacity: 1; transform: none; } }
-  .card { background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow-sm); }
-  #authGate .card { box-shadow: var(--shadow-lg), 0 0 60px color-mix(in srgb, var(--primary) 10%, transparent), 0 0 90px color-mix(in srgb, var(--accent) 6%, transparent); padding: 32px 28px; }
-  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; justify-content: center; }
-  .brand .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--primary); flex-shrink: 0; box-shadow: 0 0 10px var(--primary); }
-  #authGate .brand .dot { width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, var(--primary), var(--accent)); box-shadow: 0 0 30px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 50px color-mix(in srgb, var(--accent) 25%, transparent); animation: pulseGlow 3.2s ease-in-out infinite; }
-  @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 30px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 50px color-mix(in srgb, var(--accent) 25%, transparent); } 50% { box-shadow: 0 0 42px color-mix(in srgb, var(--primary) 65%, transparent), 0 0 70px color-mix(in srgb, var(--accent) 40%, transparent); } }
-  .brand span { font-family: var(--font); font-weight: 800; font-size: 1.3rem; letter-spacing: 0.01em; }
-  .brand img.brand-logo { width: 26px; height: 26px; border-radius: 7px; object-fit: cover; flex-shrink: 0; box-shadow: var(--shadow-sm); }
-  label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); margin: 16px 0 6px; }
+  label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin: 16px 0 6px; }
   input[type="email"], input[type="password"], input[type="text"], input[type="time"], textarea, select {
-    width: 100%; padding: 10px 13px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.95rem; background: var(--glass); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s;
+    width: 100%; padding: 8px 11px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.9rem; background: var(--field); color: var(--text); transition: border-color 0.12s, box-shadow 0.12s;
   }
-  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
-  .btn-primary { position: relative; background: var(--cta); color: #fff; border: none; border-radius: var(--radius-sm); padding: 10px 18px; font-weight: 600; font-size: 0.92rem; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16); transition: box-shadow 0.2s, transform 0.1s, filter 0.2s; }
+  input:hover, textarea:hover, select:hover { border-color: var(--border-strong); }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .btn-primary, .btn-secondary, .btn-danger { border-radius: var(--pill); padding: 7px 17px; font-weight: 600; font-size: 0.875rem; border: 1px solid transparent; transition: background 0.12s, border-color 0.12s, filter 0.12s; }
+  .btn-primary { background: var(--cta); color: #fff; }
   .btn-primary:hover { filter: brightness(1.12); }
-  .btn-primary:active { transform: scale(0.98); }
-  .btn-secondary { background: var(--glass); backdrop-filter: blur(10px); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 15px; font-size: 0.9rem; transition: border-color 0.15s, background 0.15s, box-shadow 0.2s; }
-  .btn-secondary:hover { border-color: var(--primary); background: var(--surface-alt); }
-  .btn-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); border-radius: var(--radius-sm); padding: 8px 13px; font-size: 0.85rem; transition: background 0.15s; }
-  .btn-danger:hover { background: color-mix(in srgb, var(--danger) 24%, transparent); }
-  .error { color: var(--danger); font-size: 0.85rem; margin-top: 10px; min-height: 1.2em; }
-  .success-msg { color: var(--ok); font-size: 0.85rem; margin-top: 10px; min-height: 1.2em; }
+  .btn-secondary { background: var(--solid); color: var(--text); border-color: var(--border); }
+  .btn-secondary:hover { border-color: var(--border-strong); background: var(--surface-alt); }
+  .btn-danger { background: none; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+  .btn-danger:hover { background: var(--danger-bg); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .error { color: var(--danger); font-size: 0.85rem; margin-top: 10px; }
+  .success-msg { color: var(--ok); font-size: 0.85rem; margin-top: 10px; }
+  .error:empty, .success-msg:empty { display: none; }
 
-  .shell { display: none; grid-template-columns: 232px 1fr; min-height: 100vh; }
-  .sidebar { background: var(--bg-sidebar); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-right: 1px solid var(--border); padding: 22px 16px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-  .sidebar .brand { justify-content: flex-start; margin-bottom: 6px; padding-left: 4px; }
-  .tenant-name { font-size: 0.83rem; color: var(--text-muted); padding: 0 4px 18px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
-  .nav-section { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); opacity: 0.7; padding: 14px 12px 6px; }
-  .nav-section:first-of-type { padding-top: 0; }
-  .nav-item { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: var(--radius-sm); border: none; background: none; color: var(--text-muted); font-size: 0.92rem; font-weight: 500; text-align: left; width: 100%; margin-bottom: 2px; transition: background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s; }
-  .nav-item:hover { background: var(--surface-alt); color: var(--text); transform: translateX(2px); }
-  .nav-item.active { background: var(--primary-soft); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 var(--primary); }
+  /* Estructura: menú, barra superior y contenido. */
+  .shell { display: none; grid-template-columns: var(--side) minmax(0, 1fr); min-height: 100vh; }
+  .sidebar { background: var(--bg-sidebar); border-right: 1px solid var(--border); padding: 0 12px 12px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .sidebar .brand { height: var(--bar); flex: none; padding: 0 6px; }
+  .nav-section { font-size: 0.7rem; font-weight: 600; color: var(--text-muted); padding: 14px 10px 5px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; min-height: 34px; border-radius: var(--radius-sm); border: none; background: none; color: var(--text-muted); font-size: 0.875rem; font-weight: 500; text-align: left; width: 100%; margin-bottom: 1px; transition: background 0.12s, color 0.12s; }
+  .nav-item:hover { background: var(--surface-alt); color: var(--text); }
+  .nav-item.active { background: var(--primary-soft); color: var(--text); font-weight: 600; }
   .nav-item.active svg { color: var(--primary); }
   .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
-  .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); }
+  .sidebar-footer { margin-top: auto; padding-top: 12px; }
 
-  .main { padding: 30px 34px; overflow-x: hidden; max-width: 1120px; }
+  .appbar { position: sticky; top: 0; z-index: 20; height: var(--bar); display: flex; align-items: center; gap: 10px; padding: 0 28px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .appbar .crumbs { margin: 0; flex: 1; min-width: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+  .appbar .brand { display: none; }
+  .search-btn { display: flex; align-items: center; gap: 9px; width: min(320px, 30vw); height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--pill); background: var(--solid); color: var(--text-muted); font-size: 0.85rem; }
+  .search-btn:hover { border-color: var(--border-strong); }
+  .search-btn svg { width: 16px; height: 16px; flex: none; }
+  .search-btn span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  kbd { font: 500 0.7rem var(--font); color: var(--text-muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+  .icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); }
+  .icon-btn:hover { background: var(--surface-alt); color: var(--text); }
+  .icon-btn svg { width: 19px; height: 19px; }
+  :root[data-theme="light"] .i-sun, :root:not([data-theme="light"]) .i-moon { display: none; }
+  .create { position: relative; }
+  .create summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; cursor: pointer; }
+  .create summary::-webkit-details-marker { display: none; }
+  .create summary svg { width: 16px; height: 16px; }
+  .create > div { position: absolute; right: 0; top: 42px; width: 230px; background: var(--solid); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-md); padding: 6px; }
+  .create > div button { display: block; width: 100%; padding: 9px 12px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); text-align: left; font-size: 0.875rem; }
+  .create > div button:hover { background: var(--surface-alt); }
+  .bottomnav, .scrim { display: none; }
+
+  .content { min-width: 0; }
+  .main { padding: 24px 28px 48px; max-width: 1440px; min-width: 0; }
   .tab-view { display: none; }
-  .tab-view.active { display: block; animation: viewIn 0.45s cubic-bezier(.2,.8,.2,1); }
-  @keyframes viewIn { from { opacity: 0; transform: translateY(14px); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
-  .page-title { font-size: 1.5rem; margin-bottom: 4px; }
-  .page-sub { margin-top: 0; color: var(--text-muted); font-size: 0.9rem; margin-bottom: 24px; }
+  .tab-view.active { display: block; }
+  .page-title { font-size: 1.85rem; line-height: 1.2; margin-bottom: 4px; }
+  .hero { margin-bottom: 16px; }
+  .hero .page-title { font-size: 2.5rem; line-height: 1.1; }
+  .hero .page-sub { margin: 0; color: var(--text); font-size: 1rem; }
+  .page-sub { margin: 0 0 20px; color: var(--text-muted); font-size: 0.875rem; max-width: 75ch; }
 
-  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 26px; }
-  .metric { position: relative; overflow: hidden; background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 20px 18px; box-shadow: var(--shadow-sm); transition: box-shadow 0.2s, transform 0.2s; }
-  .metric:hover { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
-  .metric .value { font-family: var(--font); font-size: 1.9rem; font-weight: 800; }
-  .metric .label { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+  .panel h3 { font-weight: 500; font-size: 1.05rem; margin-bottom: 14px; }
 
-  .panel { background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 20px; box-shadow: var(--shadow-sm); }
-  .panel h3 { font-size: 1.02rem; margin-bottom: 16px; font-family: var(--font); }
-
-  .chart { display: flex; align-items: flex-end; gap: 10px; height: 170px; padding-top: 10px; }
-  .chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; }
-  .chart-bars { display: flex; gap: 4px; align-items: flex-end; height: 136px; width: 100%; justify-content: center; }
-  .chart-bar { width: 38%; border-radius: 5px 5px 2px 2px; min-height: 3px; transition: opacity 0.15s; }
-  .chart-bar.in { background: linear-gradient(180deg, var(--primary-2), var(--primary)); box-shadow: 0 0 10px color-mix(in srgb, var(--primary) 50%, transparent); }
-  .chart-bar.out { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, white), var(--accent)); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 50%, transparent); }
-  .chart-col:hover .chart-bar { opacity: 0.85; }
-  .chart-col .day-label { font-size: 0.72rem; color: var(--text-muted); font-weight: 600; text-transform: capitalize; }
-  .chart-legend { display: flex; gap: 18px; font-size: 0.8rem; color: var(--text-muted); margin-top: 12px; }
+  .chart { display: flex; align-items: flex-end; gap: 6px; height: 190px; background: linear-gradient(var(--border), var(--border)) 0 calc(100% - 26px) / 100% 1px no-repeat; }
+  .chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; border-radius: 6px; }
+  .chart-col:hover { background: var(--surface-alt); }
+  .chart-bars { display: flex; gap: 3px; align-items: flex-end; width: 100%; justify-content: center; }
+  .chart-bar { width: min(18px, 36%); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .chart-bar.in { background: var(--primary); }
+  .chart-bar.out { background: color-mix(in srgb, var(--text-muted) 55%, var(--solid)); }
+  .chart-col .day-label { font-size: 0.72rem; line-height: 18px; color: var(--text-muted); text-transform: capitalize; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.78rem; color: var(--text-muted); }
   .chart-legend span { display: inline-flex; align-items: center; gap: 7px; }
-  .legend-dot { width: 9px; height: 9px; border-radius: 50%; }
+  .legend-dot { width: 9px; height: 9px; border-radius: 3px; }
 
-  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-  th { text-align: left; color: var(--text-muted); font-weight: 700; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-  td { padding: 11px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  th { text-align: left; color: var(--text-muted); font-weight: 600; font-size: 0.76rem; padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
   tr:last-child td { border-bottom: none; }
-  tbody tr { transition: background 0.12s; }
-  tbody tr:hover td { background: var(--surface-alt); }
+  tbody tr:hover td { background: color-mix(in srgb, var(--surface-alt) 55%, transparent); }
   .mono { font-family: "Fira Code", monospace; font-size: 0.82rem; color: var(--text-muted); }
-  .empty { color: var(--text-muted); font-size: 0.88rem; padding: 14px 0; text-align: center; }
+  .empty { color: var(--text-muted); font-size: 0.875rem; padding: 20px 0; margin: 0; text-align: center; }
 
-  .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
-  .status-ok .status-dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg), 0 0 8px var(--ok); }
-  .status-warn .status-dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-bg); }
-  .health-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 9px; }
+  .status-ok .status-dot { background: var(--ok); }
+  .status-warn .status-dot { background: var(--warn); }
+  .health-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); }
   .health-row:last-child { border-bottom: none; }
   .health-label { font-weight: 500; }
-  .health-value { font-size: 0.85rem; color: var(--text-muted); }
+  .health-value { font-size: 0.85rem; color: var(--text-muted); text-align: right; }
 
   /* Backlog de Agencia (padel): "llaves" de verdad para cada partido (no
      texto plano) — la pareja ganadora se marca en color en cuanto hay
@@ -178,49 +198,75 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   .padelDangerZone h4 { margin: 0 0 6px; color: var(--danger); font-size: 0.9rem; }
 
 
-  .msg-list { max-height: 480px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; padding-right: 6px; }
-  .msg { max-width: 75%; padding: 10px 14px; border-radius: 16px; font-size: 0.88rem; box-shadow: var(--shadow-sm); }
-  .msg.user { align-self: flex-start; background: var(--surface-alt); border-bottom-left-radius: 4px; }
-  .msg.assistant { align-self: flex-end; background: color-mix(in srgb, var(--cta) 30%, var(--solid)); border: 1px solid color-mix(in srgb, var(--cta) 55%, transparent); border-bottom-right-radius: 4px; }
-  .msg .meta { font-size: 0.68rem; opacity: 0.75; margin-top: 4px; }
+  .msg-list { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: min(75%, 560px); padding: 8px 12px; border-radius: 18px; font-size: 0.92rem; }
+  .msg.user { align-self: flex-start; background: var(--surface-alt); border-bottom-left-radius: 5px; }
+  .msg.assistant { align-self: flex-end; background: color-mix(in srgb, var(--primary) 20%, var(--solid)); border-bottom-right-radius: 5px; }
 
+  /* Teléfono: barra inferior con lo de todos los días; el resto del menú
+     sale por la izquierda con "Más". 16px en los campos evita que el iPhone
+     haga zoom al tocarlos. */
   @media (max-width: 800px) {
-    .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-    .topbar { flex-wrap: wrap; }
-    .sidebar { flex-direction: row; align-items: center; overflow-x: auto; overflow-y: visible; height: auto; top: 0; z-index: 10; gap: 10px; padding: 12px 14px; border-right: none; border-bottom: 1px solid var(--border); }
-    .sidebar .brand, .sidebar .tenant-name, .nav-section { display: none; }
-    .nav-item { width: auto; white-space: nowrap; margin-bottom: 0; }
-    .sidebar-footer { margin-top: 0; margin-left: auto; border-top: none; padding-top: 0; flex-shrink: 0; }
-    .sidebar-footer button { width: auto; white-space: nowrap; }
+    #authGate { grid-template-columns: minmax(0, 1fr); }
+    .auth-side { display: none; }
+    .shell { grid-template-columns: minmax(0, 1fr); }
+    .sidebar { position: fixed; inset: 0 auto 0 0; width: min(300px, 84vw); height: auto; z-index: 61; visibility: hidden; transform: translateX(-100%); transition: transform 0.2s ease, visibility 0.2s; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .menu-open .sidebar { transform: none; visibility: visible; }
+    .menu-open .scrim { display: block; position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.55); border: 0; }
+    .nav-item { min-height: 42px; font-size: 0.95rem; }
+    .appbar { padding: 0 8px 0 16px; gap: 4px; }
+    .appbar .brand { display: flex; flex: 1; }
+    .appbar .crumbs { display: none; }
+    .search-btn { width: 40px; height: 40px; padding: 0; justify-content: center; border: 0; background: none; }
+    .search-btn span, .search-btn kbd { display: none; }
+    .search-btn svg { width: 20px; height: 20px; }
+    .icon-btn { width: 40px; height: 40px; }
+    .create summary { width: 36px; padding: 0; justify-content: center; margin: 0 4px; }
+    .create summary span { display: none; }
+    .hero { padding: 22px 20px; }
+    .hero .page-title { font-size: 2rem; }
+    .main { padding: 18px 16px calc(84px + env(safe-area-inset-bottom)); }
+    .bottomnav { position: fixed; inset: auto 0 0 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg-sidebar); border-top: 1px solid var(--border); padding: 5px 4px calc(5px + env(safe-area-inset-bottom)); }
+    .bottomnav button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 5px 0; border: 0; background: none; color: var(--text-muted); font-size: 0.68rem; font-weight: 600; }
+    .bottomnav button.active { color: var(--primary); }
+    .bottomnav svg { width: 22px; height: 22px; }
+    .bottomnav .count { position: absolute; top: 1px; left: 54%; }
+    input, textarea, select { font-size: 16px !important; }
   }
 </style>
 <link rel="stylesheet" href="/ui/theme.css">
 <link rel="stylesheet" href="/crm/crm.css">
-<script>document.documentElement.dataset.theme = localStorage.getItem("radamantisTheme") || "dark";</script>
+<script>document.documentElement.dataset.theme = localStorage.getItem("radamantisTheme") || "light";</script>
 </head>
 <body>
 
-<canvas id="bgCanvas" aria-hidden="true"></canvas>
-
-<div id="authGate">
-  <div class="brand"><span class="dot"></span><span>Radamantis</span></div>
-  <div class="card">
-    <h2 style="margin-bottom:4px;">Mi consola</h2>
-    <p class="page-sub" style="margin-bottom:0;">Entra con el correo y contraseña que te dio tu proveedor.</p>
+<div id="authGate" style="display:none">
+  <div class="auth-form">
+    <div class="brand"><span class="mark">R</span><span>Radamantis</span></div>
+    <h1>Entra a tu consola</h1>
+    <p class="page-sub" style="margin:0;">Usa el correo y la contraseña que te dio tu proveedor.</p>
     <form id="loginForm">
-      <label>Correo</label>
-      <input type="email" id="loginEmail" required />
-      <label>Contraseña</label>
-      <input type="password" id="loginPassword" required />
-      <div style="margin-top:18px;"><button class="btn-primary" type="submit" style="width:100%;">Entrar</button></div>
+      <label for="loginEmail">Correo</label>
+      <input type="email" id="loginEmail" autocomplete="username" required />
+      <label for="loginPassword">Contraseña</label>
+      <input type="password" id="loginPassword" autocomplete="current-password" required />
+      <button class="btn-primary" type="submit" style="width:100%;margin-top:20px;">Entrar</button>
       <div class="error" id="loginError"></div>
     </form>
+  </div>
+  <div class="auth-side wash">
+    <h2>Todas tus conversaciones y clientes en un solo lugar</h2>
+    <ul>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H8l-4 4V5z"/></svg>WhatsApp, Instagram, Messenger, Telegram y tu sitio en la misma bandeja.</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Citas y recordatorios que se manejan solos.</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 10v4h3l8 5V5L7 10H4zM18.5 9a4 4 0 0 1 0 6"/></svg>Difusiones y automatizaciones para que tus clientes regresen.</li>
+    </ul>
   </div>
 </div>
 
 <div class="shell" id="shell">
-  <aside class="sidebar">
-    <div class="brand" id="sidebarBrand"><span class="dot"></span><span>Radamantis</span></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand" id="sidebarBrand"><span class="mark">R</span><span>Radamantis</span></div>
     <div class="nav-section">Clientes</div>
     <button class="nav-item active" data-tab="inicio">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
@@ -282,30 +328,59 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
       Mi marca
     </button>
     <div class="sidebar-footer">
-      <button class="btn-secondary" id="themeBtn" style="width:100%;margin-bottom:8px;"></button>
-      <button class="btn-secondary" id="logoutBtn" style="width:100%;">Cerrar sesión</button>
+      <button class="nav-item" id="logoutBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        Cerrar sesión
+      </button>
     </div>
   </aside>
+  <button class="scrim" id="menuScrim" aria-label="Cerrar menú"></button>
+
+  <div class="content">
+  <header class="appbar">
+    <div class="brand" id="appbarBrand"></div>
+    <nav class="crumbs" id="crumbs" aria-label="Ruta"></nav>
+    <button class="search-btn" id="searchBtn" aria-label="Buscar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+      <span>Buscar contacto o sección</span><kbd id="searchKey">⌘K</kbd>
+    </button>
+    <details class="create" id="createMenu">
+      <summary class="btn-primary" aria-label="Crear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Crear</span></summary>
+      <div>
+        <button type="button" data-create="difusion">Difusión</button>
+        <button type="button" data-create="automatizacion">Automatización</button>
+        <button type="button" data-create="importar">Importar contactos</button>
+        <button type="button" data-create="documento">Documento de conocimiento</button>
+      </div>
+    </details>
+    <button class="icon-btn" id="themeBtn">
+      <span class="i-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+      <span class="i-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>
+    </button>
+  </header>
 
   <main class="main">
-    <nav class="crumbs" id="crumbs" aria-label="Ruta"></nav>
 
     <section class="tab-view active" id="tab-inicio">
-      <h1 class="page-title">Inicio</h1>
-      <p class="page-sub">Cómo va tu negocio hoy.</p>
+      <div class="hero wash">
+        <h1 class="page-title">Inicio</h1>
+        <p class="page-sub">Cómo va tu negocio hoy.</p>
+      </div>
       <div id="crm-inicio"></div>
-      <div class="panel">
-        <h3>Mensajes de los últimos 7 días</h3>
-        <div class="chart" id="weekChart"></div>
-        <div class="chart-legend">
-          <span><span class="legend-dot" style="background:var(--primary)"></span>De clientes</span>
-          <span><span class="legend-dot" style="background:var(--accent)"></span>Tuyos y del asistente</span>
+      <div class="panel" id="weekPanel">
+        <div class="c-panel-head">
+          <h3>Mensajes de los últimos 7 días</h3>
+          <div class="chart-legend">
+            <span><span class="legend-dot" style="background:var(--primary)"></span>De clientes</span>
+            <span><span class="legend-dot" style="background:color-mix(in srgb, var(--text-muted) 55%, var(--solid))"></span>Tuyos y del asistente</span>
+          </div>
         </div>
+        <div class="chart" id="weekChart"></div>
       </div>
     </section>
 
     <!-- Vistas del CRM: las pinta public/crm/crm.js y public/crm/flows.js -->
-    <section class="tab-view" id="tab-bandeja"><h1 class="page-title" style="margin-bottom:16px;">Bandeja</h1><div id="crm-bandeja"></div></section>
+    <section class="tab-view" id="tab-bandeja"><h1 class="page-title inbox-title">Bandeja</h1><div id="crm-bandeja"></div></section>
     <section class="tab-view" id="tab-contactos"><div id="crm-contactos"></div></section>
     <section class="tab-view" id="tab-embudo"><div id="crm-embudo"></div></section>
     <section class="tab-view" id="tab-citas"><div id="crm-citas"></div></section>
@@ -314,7 +389,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     <section class="tab-view" id="tab-difusiones"><div id="crm-difusiones"></div></section>
 
     <section class="tab-view" id="tab-conocimiento">
-      <div class="topbar" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+      <div class="c-head">
         <div>
           <h1 class="page-title">Conocimiento</h1>
           <p class="page-sub">Lo que tu bot sabe de tu negocio. Cada documento se indexa al guardar y el bot lo usa de inmediato.</p>
@@ -344,15 +419,15 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     </section>
 
     <section class="tab-view" id="tab-catalogo">
-      <div class="topbar" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+      <div class="c-head">
         <div>
           <h1 class="page-title">Catálogo</h1>
-          <p class="page-sub">Productos, propiedades o platillos que tu bot puede buscar y mostrar con foto cuando un cliente pregunte. Solo aplica si tu negocio lo usa (ej. inmobiliaria, restaurante, panadería, tienda) — si no, puedes ignorar esta pestaña.</p>
+          <p class="page-sub">Lo que tu asistente muestra, con foto y precio, cuando un cliente pregunta.</p>
         </div>
         <button class="btn-primary" id="catalogNewBtn" style="flex-shrink:0;">+ Nuevo item</button>
       </div>
 
-      <div class="panel" id="catalogPanel"></div>
+      <div class="products" id="catalogPanel"></div>
       <p class="empty" id="catalogEmpty" style="display:none;">Todavía no tienes items en tu catálogo. Agrega el primero con "Nuevo item".</p>
 
       <div class="panel" id="catalogFormPanel" style="display:none;">
@@ -532,7 +607,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
         <h3>Reenganche de leads fríos</h3>
         <p class="page-sub" style="margin-bottom:14px;">Si un cliente pregunta algo y no vuelve a escribir en unas horas, el bot le manda un mensaje de seguimiento (hasta 2 veces). Apagado por default.</p>
         <label style="display:flex;align-items:center;gap:10px;font-size:0.92rem;cursor:pointer;">
-          <input type="checkbox" id="leadReengagementToggle" style="width:auto;" />
+          <input type="checkbox" class="c-switch" id="leadReengagementToggle" />
           Activar reenganche automático
         </label>
         <div class="error" id="leadReengagementMsg"></div>
@@ -542,7 +617,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
         <h3>Reanudar el bot automáticamente</h3>
         <p class="page-sub" style="margin-bottom:14px;">Cuando pausas una conversación (o el bot la pausa porque el cliente pidió un humano), normalmente se queda así hasta que la reanudes tú. Si activas esto, el bot vuelve a responder solo después de 3 horas. Apagado por default — actívalo solo si prefieres que el bot retome la conversación en vez de quedarse pausada indefinidamente.</p>
         <label style="display:flex;align-items:center;gap:10px;font-size:0.92rem;cursor:pointer;">
-          <input type="checkbox" id="autoResumeToggle" style="width:auto;" />
+          <input type="checkbox" class="c-switch" id="autoResumeToggle" />
           Reanudar automáticamente después de 3 horas
         </label>
         <div class="error" id="autoResumeMsg"></div>
@@ -588,7 +663,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 
           <label>URL de tu logo</label>
           <input type="text" id="brandingLogoUrl" placeholder="https://tusitio.com/logo.png" />
-          <p class="page-sub" style="margin:4px 0 0;">Cuadrado, idealmente 128×128px o más. Si la imagen no carga, se muestra el punto de color de siempre.</p>
+          <p class="page-sub" style="margin:4px 0 0;">Cuadrado, idealmente 128×128px o más. Si la imagen no carga, se muestran las iniciales de tu negocio.</p>
 
           <label style="margin-top:10px;">O sube una imagen o foto de tu negocio</label>
           <input type="file" id="brandingLogoFile" accept="image/png,image/jpeg,image/webp,image/gif" />
@@ -596,8 +671,8 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 
           <label>Color principal</label>
           <div style="display:flex;align-items:center;gap:10px;">
-            <input type="color" id="brandingColorPicker" style="width:44px;height:38px;padding:2px;" />
-            <input type="text" id="brandingColor" placeholder="#00F2FE" style="max-width:140px;" />
+            <input type="color" id="brandingColorPicker" aria-label="Elegir color" />
+            <input type="text" id="brandingColor" placeholder="#3B82F6" style="max-width:140px;" />
           </div>
 
           <div style="margin-top:18px;display:flex;gap:10px;">
@@ -610,106 +685,27 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     </section>
 
   </main>
+  </div>
+
+  <nav class="bottomnav" id="bottomNav" aria-label="Principal">
+    <button type="button" data-go="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+    <button type="button" data-go="bandeja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4V5z"/></svg>Bandeja<span class="count" id="tabInboxCount"></span></button>
+    <button type="button" data-go="contactos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/></svg>Contactos</button>
+    <button type="button" data-go="embudo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg>Embudo</button>
+    <button type="button" id="menuBtn" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Más</button>
+  </nav>
 </div>
 
+<script src="/ui/channel-icons.js"></script>
 <script src="/crm/crm.js"></script>
 <script src="/crm/wa-guide.js"></script>
 <script src="/crm/wa-signup.js"></script>
 <script src="/crm/channels.js"></script>
 <script src="/crm/flows.js"></script>
 <script>
-(function initParticleField() {
-  var canvas = document.getElementById("bgCanvas");
-  if (!canvas || !canvas.getContext) return;
-  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var ctx = canvas.getContext("2d");
-  var w, h, particles, rafId;
-  var COLORS = ["0,242,254", "59,130,246"];
-
-  function resize() {
-    w = canvas.width = window.innerWidth;
-    h = canvas.height = window.innerHeight;
-    var count = w < 640 ? 22 : 48;
-    particles = [];
-    for (var i = 0; i < count; i++) {
-      particles.push({
-        x: Math.random() * w, y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.22, vy: (Math.random() - 0.5) * 0.22,
-        r: Math.random() * 1.5 + 0.6,
-        c: COLORS[i % COLORS.length],
-      });
-    }
-  }
-
-  function frame() {
-    ctx.clearRect(0, 0, w, h);
-    for (var i = 0; i < particles.length; i++) {
-      var p = particles[i];
-      p.x += p.vx; p.y += p.vy;
-      if (p.x < 0 || p.x > w) p.vx *= -1;
-      if (p.y < 0 || p.y > h) p.vy *= -1;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(" + p.c + ",0.75)";
-      ctx.fill();
-    }
-    for (var i = 0; i < particles.length; i++) {
-      for (var j = i + 1; j < particles.length; j++) {
-        var a = particles[i], b = particles[j];
-        var dx = a.x - b.x, dy = a.y - b.y;
-        var dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 130) {
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.strokeStyle = "rgba(150,160,230," + (0.14 * (1 - dist / 130)) + ")";
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        }
-      }
-    }
-  }
-
-  function loop() { frame(); rafId = requestAnimationFrame(loop); }
-  function start() { if (!rafId && !reduceMotion) loop(); }
-  function stop() { if (rafId) { cancelAnimationFrame(rafId); rafId = null; } }
-
-  window.addEventListener("resize", resize);
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) stop(); else start();
-  });
-
-  resize();
-  if (reduceMotion) { frame(); } else { start(); }
-})();
-
 (function () {
   var STORAGE_KEY = "radamantisClientToken";
   var STORAGE_TENANT = "radamantisClientTenant";
-
-  // Scroll-reveal: fade+rise cards into view as the operator scrolls a tab.
-  // Force-reveals after a timeout so nothing stays invisible if
-  // IntersectionObserver misbehaves — this is a working tool, not a demo.
-  var revealObserver = ("IntersectionObserver" in window)
-    ? new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("revealed");
-            revealObserver.unobserve(entry.target);
-          }
-        });
-      }, { threshold: 0.1 })
-    : null;
-
-  function observeReveal(el) {
-    el.classList.add("reveal");
-    if (revealObserver) {
-      revealObserver.observe(el);
-      setTimeout(function () { el.classList.add("revealed"); }, 2500);
-    } else {
-      el.classList.add("revealed");
-    }
-  }
 
   function token() { return localStorage.getItem(STORAGE_KEY) || ""; }
 
@@ -730,7 +726,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 
   function showAuthGate(err) {
     document.getElementById("shell").style.display = "none";
-    document.getElementById("authGate").style.display = "block";
+    document.getElementById("authGate").style.display = "grid";
     document.getElementById("loginError").textContent = err || "";
   }
 
@@ -748,15 +744,46 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     return d.toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   }
 
-  document.querySelectorAll(".panel").forEach(observeReveal);
-
   function goTab(tab) {
     document.querySelectorAll(".nav-item[data-tab]").forEach(function (b) { b.classList.toggle("active", b.dataset.tab === tab); });
     document.querySelectorAll(".tab-view").forEach(function (v) { v.classList.toggle("active", v.id === "tab-" + tab); });
+    document.querySelectorAll("#bottomNav [data-go]").forEach(function (b) { b.classList.toggle("active", b.dataset.go === tab); });
+    document.getElementById("menuBtn").classList.toggle("active", !document.querySelector("#bottomNav [data-go].active"));
+    document.getElementById("shell").dataset.tab = tab;
+    setMenu(false);
     window.scrollTo(0, 0);
     paintCrumbs();
     RadCRM.show(tab);
   }
+
+  function setMenu(open) {
+    document.getElementById("shell").classList.toggle("menu-open", open);
+    document.getElementById("menuBtn").setAttribute("aria-expanded", String(open));
+  }
+  document.getElementById("menuBtn").addEventListener("click", function () { setMenu(true); });
+  document.getElementById("menuScrim").addEventListener("click", function () { setMenu(false); });
+  document.querySelectorAll("#bottomNav [data-go]").forEach(function (b) {
+    b.addEventListener("click", function () { goTab(b.dataset.go); });
+  });
+
+  document.getElementById("searchBtn").addEventListener("click", function () { RadCRM.search(); });
+  if (!/Mac|iPhone|iPad/.test(navigator.platform)) document.getElementById("searchKey").textContent = "Ctrl K";
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") setMenu(false);
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && token()) {
+      e.preventDefault();
+      RadCRM.search();
+    }
+  });
+
+  var createMenu = document.getElementById("createMenu");
+  document.addEventListener("click", function (e) { if (!createMenu.contains(e.target)) createMenu.open = false; });
+  createMenu.addEventListener("click", function (e) {
+    var kind = e.target.dataset.create;
+    if (!kind) return;
+    createMenu.open = false;
+    if (kind === "documento") { goTab("conocimiento"); openKbForm(null); } else RadCRM.create(kind);
+  });
 
   // Negocio / grupo del menú / pestaña: se lee del propio menú para que una
   // pestaña nueva no tenga que registrarse en otro lado.
@@ -782,7 +809,9 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   // navegador.
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    document.getElementById("themeBtn").textContent = theme === "light" ? "Tema oscuro" : "Tema claro";
+    var label = theme === "light" ? "Usar tema oscuro" : "Usar tema claro";
+    document.getElementById("themeBtn").title = label;
+    document.getElementById("themeBtn").setAttribute("aria-label", label);
   }
   document.getElementById("themeBtn").addEventListener("click", function () {
     var next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
@@ -800,6 +829,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
       data.days.forEach(function (d) {
         var col = document.createElement("div");
         col.className = "chart-col";
+        col.title = d.messagesIn + " de clientes, " + d.messagesOut + " tuyos y del asistente";
         var bars = document.createElement("div");
         bars.className = "chart-bars";
         var inBar = document.createElement("div");
@@ -903,7 +933,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
       data.gaps.forEach(function (g) {
         var tr = document.createElement("tr");
         var dismissBtn = document.createElement("button");
-        dismissBtn.className = "btn-secondary";
+        dismissBtn.className = "btn-secondary c-small";
         dismissBtn.textContent = "Descartar";
         dismissBtn.addEventListener("click", function () {
           api("/kb-gaps/" + g.id, { method: "DELETE" }).then(loadKbGaps);
@@ -920,32 +950,40 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 
   var currentKbDocId = null; // null = creando uno nuevo; string = editando ese docId
 
+  function docIcon() {
+    var icon = document.createElement("span");
+    icon.className = "c-badge";
+    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h4"/></svg>';
+    return icon;
+  }
+
   function renderKbDoc(doc) {
     var card = document.createElement("div");
-    card.style.cssText = "border-bottom:1px solid var(--border);padding:14px 0;display:flex;justify-content:space-between;gap:14px;align-items:flex-start;";
+    card.className = "doc-row";
+    card.appendChild(docIcon());
     var info = document.createElement("div");
-    info.style.minWidth = "0";
+    info.className = "info";
     var title = document.createElement("div");
     title.style.fontWeight = "600";
     title.textContent = doc.title;
     var preview = document.createElement("div");
-    preview.style.cssText = "font-size:0.85rem;color:var(--text-muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:520px;";
+    preview.className = "preview";
     preview.textContent = doc.content;
     var meta = document.createElement("div");
-    meta.style.cssText = "font-size:0.78rem;color:var(--text-muted);margin-top:4px;";
+    meta.className = "meta";
     meta.textContent = doc.charCount + " caracteres · actualizado " + formatDateTime(doc.updatedAt);
     info.appendChild(title);
     info.appendChild(preview);
     info.appendChild(meta);
 
     var actions = document.createElement("div");
-    actions.style.cssText = "display:flex;gap:8px;flex-shrink:0;";
+    actions.className = "actions";
     var editBtn = document.createElement("button");
-    editBtn.className = "btn-secondary";
+    editBtn.className = "btn-secondary c-small";
     editBtn.textContent = "Editar";
     editBtn.addEventListener("click", function () { openKbForm(doc); });
     var delBtn = document.createElement("button");
-    delBtn.className = "btn-secondary";
+    delBtn.className = "btn-secondary c-small";
     delBtn.textContent = "Borrar";
     delBtn.addEventListener("click", function () {
       if (!confirm('¿Borrar "' + doc.title + '"? El bot dejará de saber esto de inmediato.')) return;
@@ -1015,30 +1053,41 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 
   function renderCatalogItem(item) {
     var card = document.createElement("div");
-    card.style.cssText = "border-bottom:1px solid var(--border);padding:14px 0;display:flex;justify-content:space-between;gap:14px;align-items:flex-start;";
+    card.className = "product";
+    var photo = document.createElement("div");
+    photo.className = "photo";
+    if (item.photoUrl) {
+      var img = document.createElement("img");
+      img.alt = "";
+      img.loading = "lazy";
+      img.onerror = function () { img.remove(); };
+      img.src = item.photoUrl;
+      photo.appendChild(img);
+    }
+    card.appendChild(photo);
     var info = document.createElement("div");
-    info.style.minWidth = "0";
+    info.className = "info";
     var title = document.createElement("div");
     title.style.fontWeight = "600";
-    title.textContent = item.title + (item.price ? " — " + item.price : "");
+    title.textContent = item.title;
     var preview = document.createElement("div");
-    preview.style.cssText = "font-size:0.85rem;color:var(--text-muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:520px;";
+    preview.className = "preview";
     preview.textContent = item.description;
     var meta = document.createElement("div");
-    meta.style.cssText = "font-size:0.78rem;color:var(--text-muted);margin-top:4px;";
-    meta.textContent = item.photoUrl ? "Con foto · actualizado " + formatDateTime(item.updatedAt) : "Sin foto · actualizado " + formatDateTime(item.updatedAt);
+    meta.className = "meta";
+    meta.textContent = [item.price, item.photoUrl ? "" : "Sin foto"].filter(Boolean).join(" · ");
     info.appendChild(title);
     info.appendChild(preview);
     info.appendChild(meta);
 
     var actions = document.createElement("div");
-    actions.style.cssText = "display:flex;gap:8px;flex-shrink:0;";
+    actions.className = "actions";
     var editBtn = document.createElement("button");
-    editBtn.className = "btn-secondary";
+    editBtn.className = "btn-secondary c-small";
     editBtn.textContent = "Editar";
     editBtn.addEventListener("click", function () { openCatalogForm(item); });
     var delBtn = document.createElement("button");
-    delBtn.className = "btn-secondary";
+    delBtn.className = "btn-secondary c-small";
     delBtn.textContent = "Borrar";
     delBtn.addEventListener("click", function () {
       if (!confirm('¿Borrar "' + item.title + '"? El bot dejará de mostrarlo de inmediato.')) return;
@@ -2068,38 +2117,33 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
       .catch(function (err) { msgEl.className = "error"; msgEl.textContent = err.message; });
   });
 
-  // Agencia (White-label, por tenant): reconstruye el bloque de marca del
-  // sidebar cada vez (en vez de mutar el <img>/<span> existente) para que
-  // llamarla de nuevo tras guardar sea seguro sin rastrear qué elemento
-  // quedó en el DOM la vez anterior.
+  // Agencia (White-label, por tenant): reconstruye el bloque de marca cada
+  // vez, así se puede volver a llamar tras guardar. Sin logo, o si no carga,
+  // van las iniciales del negocio.
+  function paintBrand(root, displayName, logoUrl) {
+    var mark = document.createElement("span");
+    mark.className = "mark";
+    mark.textContent = displayName.split(/\\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join("").toUpperCase();
+    var icon = mark;
+    if (logoUrl) {
+      icon = document.createElement("img");
+      icon.className = "brand-logo";
+      icon.alt = "";
+      icon.onerror = function () { icon.replaceWith(mark); };
+      icon.src = logoUrl;
+    }
+    var name = document.createElement("span");
+    name.textContent = displayName;
+    root.replaceChildren(icon, name);
+  }
+
   function applyBranding(data) {
     var displayName = (data && (data.brandName || data.tenantName)) || "Radamantis";
     document.title = displayName + " · Mi consola";
     businessName = displayName;
     paintCrumbs();
 
-    var brandEl = document.getElementById("sidebarBrand");
-    brandEl.innerHTML = "";
-    if (data && data.brandLogoUrl) {
-      var img = document.createElement("img");
-      img.className = "brand-logo";
-      img.alt = displayName;
-      img.onerror = function () {
-        img.remove();
-        var dot = document.createElement("span");
-        dot.className = "dot";
-        brandEl.prepend(dot);
-      };
-      img.src = data.brandLogoUrl;
-      brandEl.appendChild(img);
-    } else {
-      var dot = document.createElement("span");
-      dot.className = "dot";
-      brandEl.appendChild(dot);
-    }
-    var nameSpan = document.createElement("span");
-    nameSpan.textContent = displayName;
-    brandEl.appendChild(nameSpan);
+    ["sidebarBrand", "appbarBrand"].forEach(function (id) { paintBrand(document.getElementById(id), displayName, data && data.brandLogoUrl); });
 
     var rootStyle = document.documentElement.style;
     if (data && data.brandColor) {
@@ -2117,7 +2161,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
       document.getElementById("brandingName").value = data.brandName || "";
       document.getElementById("brandingLogoUrl").value = data.brandLogoUrl || "";
       document.getElementById("brandingColor").value = data.brandColor || "";
-      document.getElementById("brandingColorPicker").value = data.brandColor || "#00f2fe";
+      document.getElementById("brandingColorPicker").value = data.brandColor || "#3b82f6";
     });
   }
 

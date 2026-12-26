@@ -13,7 +13,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 <title>Radamantis · Mi consola</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter+Tight:wght@400..700&display=swap" rel="stylesheet">
 <style>
   :root {
     --primary: #3B82F6;
@@ -26,8 +26,9 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; color: var(--text); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; min-height: 100vh; }
-  h1, h2, h3 { font-weight: 650; margin: 0; }
+  body { margin: 0; color: var(--text); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; min-height: 100vh; }
+  h1, h2 { font-weight: 400; }
+  h1, h2, h3 { margin: 0; }
   button { font-family: inherit; cursor: pointer; }
   input, textarea, select { font-family: inherit; }
   svg { display: block; }
@@ -40,17 +41,17 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   /* Entrada: el formulario a la izquierda, para qué sirve a la derecha. */
   #authGate { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
   .auth-form { display: flex; flex-direction: column; justify-content: center; width: min(360px, 100% - 40px); margin: 0 auto; padding: 40px 0; }
-  .auth-form h1 { font-size: 1.6rem; margin: 28px 0 4px; }
-  .auth-side { background: var(--solid); border-left: 1px solid var(--border); display: grid; place-content: center; gap: 22px; padding: 48px; }
-  .auth-side h2 { font-size: 1.7rem; line-height: 1.25; max-width: 20ch; text-wrap: balance; }
-  .auth-side ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; color: var(--text-muted); max-width: 44ch; font-size: 0.95rem; }
+  .auth-form h1 { font-size: 2.1rem; line-height: 1.15; margin: 28px 0 4px; }
+  .auth-side { margin: 16px 16px 16px 0; border-radius: 28px; display: grid; place-content: center; gap: 22px; padding: 48px; }
+  .auth-side h2 { font-size: 2.7rem; line-height: 1.1; max-width: 20ch; text-wrap: balance; }
+  .auth-side ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; color: var(--text); max-width: 44ch; font-size: 0.95rem; }
   .auth-side li { display: grid; grid-template-columns: 20px 1fr; gap: 12px; }
   .auth-side li svg { width: 20px; height: 20px; color: var(--primary); }
 
   .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .brand .mark, .brand img.brand-logo { width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0; object-fit: cover; }
   .brand .mark { display: grid; place-items: center; background: var(--cta); color: #fff; font-weight: 700; font-size: 0.8rem; }
-  .brand > span:last-child { font-weight: 650; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .brand > span:last-child { font-weight: 600; font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin: 16px 0 6px; }
   input[type="email"], input[type="password"], input[type="text"], input[type="time"], textarea, select {
@@ -58,7 +59,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   }
   input:hover, textarea:hover, select:hover { border-color: var(--border-strong); }
   input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
-  .btn-primary, .btn-secondary, .btn-danger { border-radius: var(--radius-sm); padding: 7px 14px; font-weight: 600; font-size: 0.875rem; border: 1px solid transparent; transition: background 0.12s, border-color 0.12s, filter 0.12s; }
+  .btn-primary, .btn-secondary, .btn-danger { border-radius: var(--pill); padding: 7px 17px; font-weight: 600; font-size: 0.875rem; border: 1px solid transparent; transition: background 0.12s, border-color 0.12s, filter 0.12s; }
   .btn-primary { background: var(--cta); color: #fff; }
   .btn-primary:hover { filter: brightness(1.12); }
   .btn-secondary { background: var(--solid); color: var(--text); border-color: var(--border); }
@@ -85,7 +86,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   .appbar { position: sticky; top: 0; z-index: 20; height: var(--bar); display: flex; align-items: center; gap: 10px; padding: 0 28px; background: var(--bg); border-bottom: 1px solid var(--border); }
   .appbar .crumbs { margin: 0; flex: 1; min-width: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
   .appbar .brand { display: none; }
-  .search-btn { display: flex; align-items: center; gap: 9px; width: min(320px, 30vw); height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--solid); color: var(--text-muted); font-size: 0.85rem; }
+  .search-btn { display: flex; align-items: center; gap: 9px; width: min(320px, 30vw); height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--pill); background: var(--solid); color: var(--text-muted); font-size: 0.85rem; }
   .search-btn:hover { border-color: var(--border-strong); }
   .search-btn svg { width: 16px; height: 16px; flex: none; }
   .search-btn span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -99,7 +100,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   .create summary::-webkit-details-marker { display: none; }
   .create summary svg { width: 16px; height: 16px; }
   .create > div { position: absolute; right: 0; top: 42px; width: 230px; background: var(--solid); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-md); padding: 6px; }
-  .create > div button { display: block; width: 100%; padding: 9px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); text-align: left; font-size: 0.875rem; }
+  .create > div button { display: block; width: 100%; padding: 9px 12px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); text-align: left; font-size: 0.875rem; }
   .create > div button:hover { background: var(--surface-alt); }
   .bottomnav, .scrim { display: none; }
 
@@ -107,11 +108,14 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   .main { padding: 24px 28px 48px; max-width: 1440px; min-width: 0; }
   .tab-view { display: none; }
   .tab-view.active { display: block; }
-  .page-title { font-size: 1.35rem; line-height: 1.3; margin-bottom: 2px; }
+  .page-title { font-size: 1.85rem; line-height: 1.2; margin-bottom: 4px; }
+  .hero { margin-bottom: 16px; }
+  .hero .page-title { font-size: 2.5rem; line-height: 1.1; }
+  .hero .page-sub { margin: 0; color: var(--text); font-size: 1rem; }
   .page-sub { margin: 0 0 20px; color: var(--text-muted); font-size: 0.875rem; max-width: 75ch; }
 
   .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
-  .panel h3 { font-size: 0.95rem; margin-bottom: 14px; }
+  .panel h3 { font-weight: 500; font-size: 1.05rem; margin-bottom: 14px; }
 
   .chart { display: flex; align-items: flex-end; gap: 6px; height: 190px; background: linear-gradient(var(--border), var(--border)) 0 calc(100% - 26px) / 100% 1px no-repeat; }
   .chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; border-radius: 6px; }
@@ -195,9 +199,9 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 
 
   .msg-list { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-  .msg { max-width: min(75%, 560px); padding: 8px 12px; border-radius: 12px; font-size: 0.9rem; }
-  .msg.user { align-self: flex-start; background: var(--surface-alt); border-bottom-left-radius: 3px; }
-  .msg.assistant { align-self: flex-end; background: color-mix(in srgb, var(--primary) 20%, var(--solid)); border-bottom-right-radius: 3px; }
+  .msg { max-width: min(75%, 560px); padding: 8px 12px; border-radius: 18px; font-size: 0.92rem; }
+  .msg.user { align-self: flex-start; background: var(--surface-alt); border-bottom-left-radius: 5px; }
+  .msg.assistant { align-self: flex-end; background: color-mix(in srgb, var(--primary) 20%, var(--solid)); border-bottom-right-radius: 5px; }
 
   /* Teléfono: barra inferior con lo de todos los días; el resto del menú
      sale por la izquierda con "Más". 16px en los campos evita que el iPhone
@@ -219,6 +223,8 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     .icon-btn { width: 40px; height: 40px; }
     .create summary { width: 36px; padding: 0; justify-content: center; margin: 0 4px; }
     .create summary span { display: none; }
+    .hero { padding: 22px 20px; }
+    .hero .page-title { font-size: 2rem; }
     .main { padding: 18px 16px calc(84px + env(safe-area-inset-bottom)); }
     .bottomnav { position: fixed; inset: auto 0 0 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg-sidebar); border-top: 1px solid var(--border); padding: 5px 4px calc(5px + env(safe-area-inset-bottom)); }
     .bottomnav button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 5px 0; border: 0; background: none; color: var(--text-muted); font-size: 0.68rem; font-weight: 600; }
@@ -230,7 +236,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 </style>
 <link rel="stylesheet" href="/ui/theme.css">
 <link rel="stylesheet" href="/crm/crm.css">
-<script>document.documentElement.dataset.theme = localStorage.getItem("radamantisTheme") || "dark";</script>
+<script>document.documentElement.dataset.theme = localStorage.getItem("radamantisTheme") || "light";</script>
 </head>
 <body>
 
@@ -248,7 +254,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
       <div class="error" id="loginError"></div>
     </form>
   </div>
-  <div class="auth-side">
+  <div class="auth-side wash">
     <h2>Todas tus conversaciones y clientes en un solo lugar</h2>
     <ul>
       <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H8l-4 4V5z"/></svg>WhatsApp, Instagram, Messenger, Telegram y tu sitio en la misma bandeja.</li>
@@ -356,8 +362,10 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   <main class="main">
 
     <section class="tab-view active" id="tab-inicio">
-      <h1 class="page-title">Inicio</h1>
-      <p class="page-sub">Cómo va tu negocio hoy.</p>
+      <div class="hero wash">
+        <h1 class="page-title">Inicio</h1>
+        <p class="page-sub">Cómo va tu negocio hoy.</p>
+      </div>
       <div id="crm-inicio"></div>
       <div class="panel" id="weekPanel">
         <div class="c-panel-head">

@@ -31,26 +31,42 @@
   --danger: #FF6482;
   --danger-bg: rgba(255, 100, 130, .13);
   --danger-deep: #B4233F;
-  --radius: 12px;
-  --radius-sm: 8px;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --pill: 99px;
+  --wash-base: #0F1626; --wash-glow: transparent; --wash-warm: #4A2A1C;
+  --wash-cool: color-mix(in srgb, var(--primary) 45%, #0F1626);
   --shadow-sm: none;
   --shadow-md: 0 8px 24px rgba(0, 0, 0, .4);
   --shadow-lg: 0 24px 60px rgba(0, 0, 0, .55);
-  --font: "Inter", -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font: "Inter Tight", "Inter", -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --primary: #2563EB; --bg: #F5F7FA; --bg-2: #EDF1F8; --bg-sidebar: #fff; --solid: #fff; --glass: #fff; --field: #fff; --surface-alt: #EFF2F7;
-  --border: #E1E6EF; --border-strong: #C3CCDB;
-  --primary-2: color-mix(in srgb, var(--primary) 80%, black);
-  --primary-soft: color-mix(in srgb, var(--primary) 10%, white);
-  --text: #141C2F; --text-muted: #5A6680;
-  --danger: #C81E4A; --danger-bg: #FDE8EE; --ok: #0B7A55; --ok-bg: #DDF5EB; --gold: #9A6B00; --warn: #8A5A00; --warn-bg: #FFF1D6;
-  --shadow-sm: 0 1px 2px rgba(20,28,47,.05); --shadow-md: 0 8px 24px rgba(20,28,47,.12); --shadow-lg: 0 20px 50px rgba(20,28,47,.18);
+  --primary: #006BDC; --accent: var(--primary); --cta: #161313;
+  --bg: #F7F6F6; --bg-2: #EEF3FB; --bg-sidebar: #fff; --solid: #fff; --glass: #fff; --field: #fff; --surface-alt: #F1F0F0;
+  --border: #E9E7E5; --border-strong: #CFCAC6;
+  --primary-2: color-mix(in srgb, var(--primary) 82%, black);
+  --primary-soft: color-mix(in srgb, var(--primary) 9%, white);
+  --text: #161313; --text-muted: #665F5B;
+  --danger: #C81E3A; --danger-bg: #FDE9EA; --ok: #0B7A55; --ok-bg: #DFF4EA; --gold: #9A6B00; --warn: #8A5200; --warn-bg: #FFEEDD;
+  --shadow-sm: 0 1px 2px rgba(40, 25, 20, .05); --shadow-md: 0 16px 36px -14px rgba(20, 30, 60, .24); --shadow-lg: 0 30px 60px -20px rgba(20, 30, 60, .34);
+  --wash-base: #EEF3FB; --wash-glow: rgba(255, 255, 255, .85); --wash-warm: #FBCCAA;
+  --wash-cool: color-mix(in srgb, var(--primary) 42%, white);
 }
 html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 body { background: none; font-family: var(--font); }
-h1, h2, h3 { font-family: var(--font); letter-spacing: -.015em; }
+h1, h2, h3 { font-family: var(--font); letter-spacing: -.02em; }
+
+/* Cielo y durazno: solo en la portada de cada panel y en las entradas. */
+.wash {
+  background:
+    radial-gradient(34% 60% at 26% 10%, var(--wash-glow), transparent 70%),
+    radial-gradient(60% 110% at 92% -10%, var(--wash-cool), transparent 74%),
+    radial-gradient(60% 90% at 30% 125%, var(--wash-warm), transparent 74%),
+    var(--wash-base);
+}
+.hero { border-radius: 24px; padding: 30px 32px; }
 
 /* Estado: la misma cápsula en todas las vistas. .badge y .c-chip son los
    nombres que ya usaba la consola. */

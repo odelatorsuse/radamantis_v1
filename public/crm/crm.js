@@ -179,7 +179,7 @@
         h(
           "details",
           { class: "panel c-start", open: pending === steps.length },
-          h("summary", {}, h("div", { class: "c-grow" }, h("h3", {}, "Primeros pasos"), h("div", { class: "c-progress" }, h("div", { style: `width:${(100 * (steps.length - pending)) / steps.length}%` })), h("div", { class: "c-muted" }, `${steps.length - pending} de ${steps.length} listos. Sigue: ${steps.find((s) => !s[0])[1].toLowerCase()}`))),
+          h("summary", {}, h("div", { class: "c-grow" }, h("h3", {}, "Primeros pasos"), h("div", { class: "c-progress" }, h("div", { style: `width:${(100 * (steps.length - pending)) / steps.length}%` })), h("div", { class: "c-muted" }, `${steps.length - pending} de ${steps.length} listos. Sigue: ${steps.find((s) => !s[0])[1].replace(/^./, (c) => c.toLowerCase())}`))),
           steps.map(([done, title, hint, go]) =>
             h(
               "div",

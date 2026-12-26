@@ -12,7 +12,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 <title>Radamantis · Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter+Tight:wght@400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/ui/theme.css">
 <style>
   :root {
@@ -34,7 +34,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   }
   code, .mono { font-family: "Fira Code", "SF Mono", monospace; }
   a { color: inherit; }
-  h1, h2, h3 { margin: 0; font-family: var(--font); font-weight: 700; letter-spacing: -0.01em; }
+  h1, h2, h3 { margin: 0; font-weight: 500; }
   svg { display: block; }
   ::placeholder { color: var(--text-muted); opacity: 0.65; }
   :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 18%, transparent); border-radius: 4px; }
@@ -44,8 +44,6 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--primary) 35%, transparent); }
 
 
-
-  :root[data-theme="light"] { --accent: #0E7490; }
 
   /* --- Menú --- */
   .sidebar { background: var(--bg-sidebar); border-right: 1px solid var(--border); padding: 18px 12px 12px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; z-index: 10; }
@@ -81,17 +79,20 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   .tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; border-color: var(--primary); }
   .tabs button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
   .pane > .section-title:first-child { margin-top: 0; }
-  .page-title { font-size: 1.4rem; font-weight: 700; }
+  .page-title { font-size: 1.85rem; line-height: 1.2; font-weight: 400; }
+  .hero .page-title { font-size: 2.5rem; line-height: 1.1; }
+  .hero .crumbs { color: var(--text); }
   .title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .search { position: relative; width: 290px; }
   .search svg { position: absolute; left: 12px; top: 50%; margin-top: -8px; width: 16px; height: 16px; color: var(--text-muted); pointer-events: none; }
   .search input { width: 100%; height: 40px; padding: 0 58px 0 36px; }
   .search kbd { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font: 500 0.7rem var(--font); color: var(--text-muted); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; pointer-events: none; }
   .search input:focus + kbd { opacity: 0; }
+  #newBotBtn, .search input { border-radius: var(--pill); }
   #newBotBtn { height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 16px; }
   .filters { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
-  .seg { display: flex; gap: 4px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px; overflow-x: auto; max-width: 100%; }
-  .seg button, .seg button:hover { all: unset; box-sizing: border-box; cursor: pointer; padding: 6px 12px; border-radius: 7px; font-size: 0.82rem; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
+  .seg { display: flex; gap: 4px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--pill); padding: 3px; overflow-x: auto; max-width: 100%; }
+  .seg button, .seg button:hover { all: unset; box-sizing: border-box; cursor: pointer; padding: 6px 14px; border-radius: var(--pill); font-size: 0.82rem; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
   .seg button:hover { color: var(--text); }
   .seg button[aria-pressed="true"] { background: var(--solid); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border-strong); }
   .seg button:focus-visible { outline: 2px solid var(--accent); }
@@ -99,7 +100,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   .tab-view { display: none; }
   .tab-view.active { display: block; }
 
-  h2.section-title { font-size: 1.02rem; margin: 32px 0 12px; display: flex; align-items: center; gap: 8px; }
+  h2.section-title { font-size: 1.15rem; margin: 32px 0 12px; display: flex; align-items: center; gap: 8px; }
   h2.section-title > svg { color: var(--accent); }
   .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
 
@@ -150,7 +151,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   .bot-card-header { display: flex; justify-content: space-between; align-items: flex-start; }
   .bot-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--primary-soft); border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent); display: flex; align-items: center; justify-content: center; color: var(--accent); }
   .bot-icon svg { width: 22px; height: 22px; }
-  .bot-badge { font-size: 0.72rem; font-weight: 600; padding: 3px 9px; border-radius: 6px; background: var(--surface-alt); color: var(--text-muted); white-space: nowrap; }
+  .bot-badge { font-size: 0.72rem; font-weight: 600; padding: 3px 10px; border-radius: var(--pill); background: var(--surface-alt); color: var(--text-muted); white-space: nowrap; }
   .bot-name { font-weight: 600; font-size: 1.02rem; overflow-wrap: anywhere; }
   .bot-meta { font-size: 0.8rem; color: var(--text-muted); }
   .bot-endpoint { font-family: "Fira Code", monospace; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -212,10 +213,10 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   .panel:has(> table) { overflow-x: auto; }
 
   option { background: var(--solid); color: var(--text); }
-  input, select, button, textarea { font-family: inherit; font-size: 0.9rem; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--field); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
+  input, select, button, textarea { font-family: inherit; font-size: 0.9rem; padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--field); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
   textarea { width: 100%; min-height: 90px; }
-  button { cursor: pointer; transition: filter 150ms ease, box-shadow 150ms ease; }
+  button { cursor: pointer; padding: 9px 18px; border-radius: var(--pill); transition: filter 150ms ease, box-shadow 150ms ease; }
   button:hover { filter: brightness(1.1); }
   button:where(:not(.secondary)) { background: var(--cta); border-color: transparent; color: #fff; font-weight: 600; }
   button.secondary { background: var(--glass); color: var(--text); border-color: var(--border); display: inline-flex; align-items: center; gap: 6px; }
@@ -230,8 +231,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   option:disabled { color: #4A5568; }
 
   .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
-  .metric { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
-  .metric .value { font-size: 1.4rem; font-weight: 700; font-family: var(--font); }
+  .metric { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+  .metric .value { font-size: 2.1rem; line-height: 1.2; font-weight: 400; letter-spacing: -0.03em; }
   .metric .label { font-size: 0.75rem; color: var(--text-muted); }
   #tenantDetail { display: none; }
 
@@ -253,6 +254,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   @media (max-width: 1100px) { .bot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 768px) {
     body { display: block; }
+    .hero { padding: 22px 20px; }
+    .hero .page-title { font-size: 2rem; }
     .bot-grid { grid-template-columns: minmax(0, 1fr); }
     .bots-tools, .search { width: 100%; }
     .search { flex: 1; }
@@ -284,7 +287,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     table.cards td[data-label=""]::before { display: none; }
   }
 </style>
-<script>document.documentElement.dataset.theme = localStorage.getItem("radamantisTheme") || "dark";</script>
+<script>document.documentElement.dataset.theme = localStorage.getItem("radamantisTheme") || "light";</script>
 </head>
 <body>
 
@@ -356,7 +359,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
   <!-- Tab: Bots -->
   <section class="tab-view active" id="tab-bots">
-    <div class="topbar" id="botsTopbar">
+    <div class="topbar hero wash" id="botsTopbar">
       <div>
         <nav class="crumbs" aria-label="Ruta"><span>Panel</span><span aria-current="page">Bots</span></nav>
         <div class="title-row"><h1 class="page-title">Bots</h1><span class="c-chip" id="botsCountBadge">0 bots</span></div>

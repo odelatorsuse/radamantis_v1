@@ -28,9 +28,24 @@ Revisada en Etapa 8.5 (2026-08-28): la opción C (azul + teal) se sintió poco "
 | E — Deep Space Blue | `#070B14` | `#0F1524` | `#4C8DFF` | `#14C38E` | `#EAF0FA` | `#1B2540` | `#FFB454` | descartada, Oscar prefirió F |
 | **F — Slate/Indigo (ELEGIDA, Etapa 8.5)** | `#0B1120` | `#131B2E` | `#5B8DEF` | `#22C55E` | `#E7ECF3` | `#1F2A44` | `#F5A623` | — |
 
-## Sistema visual vigente de `/admin` y `/console` (2026-12-25)
+## Sistema visual vigente de `/admin`, `/console` y `/conectar` (2026-12-26)
 
-Sustituye a la opción F. Definido por Oscar en su handover de diseño. Los tokens comunes viven en `public/ui/theme.css`.
+CONFIRMADO por Oscar: tema claro al abrir y commbox.io como referencia de estilo. Se toma su lenguaje visual (medido en su página), no su logo, textos, fotos ni tipografía comercial. Los tokens viven en `public/ui/theme.css`.
+
+| Uso | Valor |
+|---|---|
+| Fondo, tarjetas, borde | `#F7F6F6`, `#FFFFFF`, `#E9E7E5` |
+| Texto y botón principal | `#161313` |
+| Selección, enlaces, gráficas | `#006BDC` |
+| Portadas y entrada (`.wash`) | cielo `#EEF3FB` con durazno `#FBCCAA` |
+| Tipografía | Inter Tight; títulos y cifras en peso 400. Fira Code solo para ids y tokens |
+| Forma | botones en píldora, tarjetas de 18 px, campos de 12 px |
+
+- `.wash` va solo en la portada de Inicio y de Bots y en la entrada de la consola.
+
+### Tema oscuro (2026-12-25)
+
+La paleta del handover de Oscar. Se elige con el botón de la luna y se guarda por navegador.
 
 | Uso | Valor |
 |---|---|
@@ -47,13 +62,13 @@ Sustituye a la opción F. Definido por Oscar en su handover de diseño. Los toke
 
 ### Estructura (2026-12-26)
 
-Oscar pidió que se vea como las herramientas comerciales. INFERIDO: se refiere a productos como ManyChat.
+Oscar pidió que se vea como las herramientas comerciales. La referencia de estilo es commbox.io.
 
 - Superficies planas con un solo borde: sin partículas, brillos ni vidrio. El único brillo es el nodo Agente de «Flujo», pedido en el handover.
 - Escritorio: menú lateral agrupado y barra superior con ruta, buscador ⌘K, «Crear» y tema. Teléfono: barra inferior con las secciones principales, campos de 16 px para que iOS no haga zoom y tablas que se leen como fichas.
 - Las personas llevan iniciales con color y el logo de su canal; las etapas del embudo, un color fijo. Los logos salen de `public/ui/channel-icons.js`.
 - El detalle de un bot en `/admin` se divide en Resumen, Conectores, Conocimiento, Ajustes y Acceso del cliente. «Nuevo bot» es su propia pantalla.
-- Tema claro y oscuro en `/admin` y `/console`, con los mismos tokens de `public/ui/theme.css`. Oscuro es el inicial; la elección se guarda por navegador.
+- Tema claro y oscuro en `/admin` y `/console`, con los mismos tokens de `public/ui/theme.css`.
 
 ## Naming
 - Nombre interno del proyecto: **Radamantis**.

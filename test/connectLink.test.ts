@@ -24,6 +24,8 @@ beforeEach(async () => {
   const phone = { display_phone_number: "+52 55 1111 2222", verified_name: "Vet" };
   const routes: Record<string, unknown> = {
     "/oauth/access_token": { access_token: "nuevo" },
+    "/me": { client_business_id: "b1" },
+    "/b1/system_user_access_tokens": { access_token: "permanente" },
     "/debug_token": { data: { granular_scopes: [{ scope: "whatsapp_business_management", target_ids: ["777"] }] } },
     "/777/phone_numbers": { data: [{ id: `1${n}`, ...phone }, { id: `2${n}`, ...phone, is_on_biz_app: true }] },
   };

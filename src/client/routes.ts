@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { getChannelProvider } from "../channels/registry";
+import { appendImageMessage, deleteChatImage, parseImageDataUri, saveChatImage } from "../chatMedia";
 import { createCatalogItem, deleteCatalogItem, listCatalogItems, updateCatalogItem } from "../catalog";
 import { crmApp } from "../crm/routes";
 import { createHandoff, isPaused, resolveHandoffByRef } from "../handoff";
@@ -173,14 +174,24 @@ clientApp.post("/conversations/:channel/:chatId/send", async (c) => {
   const chatId = c.req.param("chatId");
   const ref = { tenantId, channel, chatId };
 
-  const body = await c.req.json<{ text?: string }>();
-  if (!body.text || !body.text.trim()) {
-    return c.json({ error: "text es requerido" }, 400);
+  // image: data URI de una JPEG o PNG. Texto e imagen van en peticiones
+  // separadas: si una falla, reintentar no duplica la otra.
+  const body = await c.req.json<{ text?: string; image?: string }>();
+  const text = body.text?.trim() ? body.text : null;
+  if (Boolean(text) === Boolean(body.image)) {
+    return c.json({ error: "Manda text o image, uno por petición" }, 400);
+  }
+  const image = body.image ? parseImageDataUri(body.image) : null;
+  if (body.image && !image) {
+    return c.json({ error: "La imagen debe ser JPG o PNG y pesar menos de 800 KB" }, 400);
   }
 
   const provider = getChannelProvider(channel);
   if (!provider) {
     return c.json({ error: `Canal "${channel}" no soportado para responder desde la consola todavía` }, 400);
+  }
+  if (image && !provider.sendPhoto) {
+    return c.json({ error: `${provider.displayName} no recibe imágenes` }, 400);
   }
 
   const externalId = await getChannelExternalId(c.env.DB, tenantId, channel);
@@ -188,13 +199,24 @@ clientApp.post("/conversations/:channel/:chatId/send", async (c) => {
     return c.json({ error: `No hay un canal de ${provider.displayName} vinculado a este tenant` }, 404);
   }
 
-  try {
-    await provider.sendMessage(externalId, chatId, body.text);
-  } catch (err) {
-    return c.json({ error: `No se pudo enviar el mensaje: ${(err as Error).message}` }, 502);
+  if (image && provider.sendPhoto) {
+    const mediaId = await saveChatImage(c.env.DB, ref, image);
+    try {
+      await provider.sendPhoto(externalId, chatId, `${new URL(c.req.url).origin}/media/${mediaId}`);
+    } catch (err) {
+      await deleteChatImage(c.env.DB, mediaId);
+      return c.json({ error: `No se pudo enviar la imagen: ${(err as Error).message}` }, 502);
+    }
+    await appendImageMessage(c.env.DB, ref, mediaId);
+  } else if (text) {
+    try {
+      await provider.sendMessage(externalId, chatId, text);
+    } catch (err) {
+      return c.json({ error: `No se pudo enviar el mensaje: ${(err as Error).message}` }, 502);
+    }
+    await appendMessage(c.env.DB, ref, { role: "assistant", content: text, sentBy: "human" });
   }
 
-  await appendMessage(c.env.DB, ref, { role: "assistant", content: body.text, sentBy: "human" });
   if (!(await isPaused(c.env.DB, ref))) {
     await createHandoff(c.env.DB, ref, "Pausado automáticamente al responder manualmente desde la consola del cliente");
   }

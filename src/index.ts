@@ -10,6 +10,7 @@ import { getPlatformSettings } from "./platformSettings";
 import { CONSOLE_HTML } from "./client/consoleHtml";
 import { setAlertChatId } from "./client/repository";
 import { clientApp } from "./client/routes";
+import { serveChatImage } from "./chatMedia";
 import { runColdLeadSweep } from "./coldLeads";
 import { crmTick } from "./crm/tick";
 import { enqueueDateFlows } from "./crm/triggers";
@@ -63,6 +64,10 @@ app.get("/admin", (c) => c.html(DASHBOARD_HTML));
 // ADMIN_API_KEY compartido.
 app.route("/api/client", clientApp);
 app.get("/console", (c) => c.html(CONSOLE_HTML));
+
+// Público a propósito: Telegram y Meta descargan de aquí las imágenes que el
+// negocio adjunta en la Bandeja (ver src/chatMedia.ts).
+app.get("/media/:id", (c) => serveChatImage(c.env.DB, c.req.param("id")));
 
 // Agencia (widget de sitio web, v1): público a propósito — lo llama la
 // página del NEGOCIO, nunca nuestro panel. La protección real está en

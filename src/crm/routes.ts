@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { normalizeToUtcISOString, utcToLocalDateTimeString } from "../calendar/timezone";
 import { GraphError } from "../channels/graph";
+import { getChannelProvider } from "../channels/registry";
+import { listChatImages } from "../chatMedia";
 import { isPaused } from "../handoff";
 import { getTranscript } from "../messages";
 import { getTenantSettings, getVerticalIdForTenant } from "../tenants";
@@ -120,8 +122,19 @@ crmApp.get("/overview", async (c) => {
 
 crmApp.get("/transcript/:channel/:chatId", async (c) => {
   const ref = { tenantId: c.get("tenantId"), channel: c.req.param("channel"), chatId: c.req.param("chatId") };
-  const [messages, paused, contact] = await Promise.all([getTranscript(c.env.DB, ref), isPaused(c.env.DB, ref), getContactByRef(c.env.DB, ref)]);
-  return c.json({ messages, paused, contactId: contact?.id ?? null, windowOpen: contact ? isWindowOpen(contact) : true });
+  const [messages, images, paused, contact] = await Promise.all([
+    getTranscript(c.env.DB, ref),
+    listChatImages(c.env.DB, ref),
+    isPaused(c.env.DB, ref),
+    getContactByRef(c.env.DB, ref),
+  ]);
+  return c.json({
+    messages: messages.map((m) => (images.has(m.id) ? { ...m, imageId: images.get(m.id) } : m)),
+    paused,
+    contactId: contact?.id ?? null,
+    windowOpen: contact ? isWindowOpen(contact) : true,
+    canSendImages: Boolean(getChannelProvider(ref.channel)?.sendPhoto),
+  });
 });
 
 // --- Contactos -----------------------------------------------------------

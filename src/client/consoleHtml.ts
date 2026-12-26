@@ -1,21 +1,10 @@
 // Etapa 10 (consola del cliente, D10): superficie separada del panel de
-// super-admin — identidad visual propia. Segunda ronda de rediseño
-// (2026-08-31, a pedido explícito de Oscar): dark mode profundo (#0a0a0f) con
-// acentos neón cian/violeta (#22D3EE/#A855F7), glassmorphism (backdrop-filter
-// blur en sidebar/tarjetas), glow en hovers y estados activos, canvas de
-// partículas (vanilla, sin librerías) de fondo, y scroll-reveal en tarjetas.
-// --primary-deep/--accent-deep (versiones oscurecidas de --primary/--accent
-// vía color-mix) existen SOLO para que texto blanco siga siendo legible sobre
-// los degradados de botones/burbujas — los tonos neón "brillantes" se
-// reservan para texto, bordes y glow, nunca como fondo sólido con texto
-// encima. --primary-2/--primary-soft siguen derivándose de --primary (no
-// fijos) para que el mecanismo de White-label ("Mi marca") mantenga
-// degradados coherentes con CUALQUIER color que un tenant elija, no solo con
-// el cian por default. Respeta prefers-reduced-motion en todo (partículas,
-// transiciones, reveal). Deliberadamente distinta de la paleta Slate/Indigo
-// del panel de Oscar y de la paleta terracota del bot — nunca copiada de
-// Forja. Consume exclusivamente /api/client/* (auth por sesión propia, no
-// ADMIN_API_KEY). Cada cliente ve solo los datos de SU tenant_id.
+// super-admin. Superficies, bordes, estados y tipografía salen de
+// public/ui/theme.css, compartido con /admin; aquí solo viven el acento
+// (--primary, que "Mi marca" reemplaza por el color del negocio) y --cta.
+// --cta lleva texto blanco encima: con marca propia se oscurece el color
+// elegido para que siga siendo legible. Consume exclusivamente
+// /api/client/* (auth por sesión propia, no ADMIN_API_KEY).
 export const CONSOLE_HTML = `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -24,45 +13,24 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 <title>Radamantis · Mi consola</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0a0a0f;
-    --glass: rgba(255,255,255,0.045);
-    --surface-alt: rgba(255,255,255,0.065);
-    --border: rgba(255,255,255,0.12);
-    --primary: #22D3EE;
-    --primary-2: color-mix(in srgb, var(--primary) 55%, white);
-    --primary-deep: color-mix(in srgb, var(--primary) 42%, black);
-    --primary-soft: color-mix(in srgb, var(--primary) 18%, transparent);
-    --accent: #A855F7;
-    --accent-deep: color-mix(in srgb, var(--accent) 42%, black);
-    --text: #F1F5FF;
-    --text-muted: #9098C2;
-    --danger: #FF3B6B;
-    --danger-bg: rgba(255,59,107,0.15);
-    --ok: #2CFCB4;
-    --ok-bg: rgba(44,252,180,0.15);
+    --primary: #00F2FE;
+    --accent: #3B82F6;
     --gold: #E8C25A;
-    --warn-bg: rgba(255,176,32,0.15);
-    --radius: 20px;
-    --radius-sm: 14px;
-    --shadow-sm: 0 2px 10px rgba(0,0,0,0.35);
-    --shadow-md: 0 10px 32px rgba(0,0,0,0.5);
-    --shadow-lg: 0 28px 70px rgba(0,0,0,0.6);
   }
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   }
   * { box-sizing: border-box; }
-  html { background: var(--bg); }
-  body { margin: 0; background: var(--bg); color: var(--text); font-family: "Inter", sans-serif; font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; min-height: 100vh; }
-  h1, h2, h3 { font-family: "Space Grotesk", sans-serif; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+  body { margin: 0; color: var(--text); font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; min-height: 100vh; }
+  h1, h2, h3 { font-family: var(--font); font-weight: 700; margin: 0; letter-spacing: -0.01em; }
   button { font-family: inherit; cursor: pointer; }
   input, textarea, select { font-family: inherit; }
   svg { display: block; }
   ::placeholder { color: var(--text-muted); opacity: 0.65; }
-  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(34,211,238,0.16); border-radius: 4px; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 16%, transparent); border-radius: 4px; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--surface-alt); border-radius: 8px; }
@@ -77,37 +45,38 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   #authGate { max-width: 420px; margin: 8vh auto; padding: 40px 20px; border-radius: 28px; animation: authIn 0.7s cubic-bezier(.2,.8,.2,1); }
   @keyframes authIn { from { opacity: 0; transform: translateY(24px) scale(0.98); } to { opacity: 1; transform: none; } }
   .card { background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow-sm); }
-  #authGate .card { box-shadow: var(--shadow-lg), 0 0 60px rgba(34,211,238,0.10), 0 0 90px rgba(168,85,247,0.06); padding: 32px 28px; }
+  #authGate .card { box-shadow: var(--shadow-lg), 0 0 60px color-mix(in srgb, var(--primary) 10%, transparent), 0 0 90px color-mix(in srgb, var(--accent) 6%, transparent); padding: 32px 28px; }
   .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; justify-content: center; }
   .brand .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--primary); flex-shrink: 0; box-shadow: 0 0 10px var(--primary); }
-  #authGate .brand .dot { width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, var(--primary), var(--accent)); box-shadow: 0 0 30px rgba(34,211,238,0.45), 0 0 50px rgba(168,85,247,0.25); animation: pulseGlow 3.2s ease-in-out infinite; }
-  @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 30px rgba(34,211,238,0.45), 0 0 50px rgba(168,85,247,0.25); } 50% { box-shadow: 0 0 42px rgba(34,211,238,0.65), 0 0 70px rgba(168,85,247,0.4); } }
-  .brand span { font-family: "Space Grotesk", sans-serif; font-weight: 800; font-size: 1.3rem; letter-spacing: 0.01em; text-shadow: 0 0 22px rgba(34,211,238,0.35); }
+  #authGate .brand .dot { width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, var(--primary), var(--accent)); box-shadow: 0 0 30px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 50px color-mix(in srgb, var(--accent) 25%, transparent); animation: pulseGlow 3.2s ease-in-out infinite; }
+  @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 30px color-mix(in srgb, var(--primary) 45%, transparent), 0 0 50px color-mix(in srgb, var(--accent) 25%, transparent); } 50% { box-shadow: 0 0 42px color-mix(in srgb, var(--primary) 65%, transparent), 0 0 70px color-mix(in srgb, var(--accent) 40%, transparent); } }
+  .brand span { font-family: var(--font); font-weight: 800; font-size: 1.3rem; letter-spacing: 0.01em; }
   .brand img.brand-logo { width: 26px; height: 26px; border-radius: 7px; object-fit: cover; flex-shrink: 0; box-shadow: var(--shadow-sm); }
   label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); margin: 16px 0 6px; }
   input[type="email"], input[type="password"], input[type="text"], input[type="time"], textarea, select {
     width: 100%; padding: 10px 13px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.95rem; background: var(--glass); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s;
   }
   input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
-  .btn-primary { position: relative; background: linear-gradient(135deg, var(--primary-deep), var(--accent-deep)); color: #fff; border: none; border-radius: var(--radius-sm); padding: 11px 20px; font-weight: 700; font-size: 0.95rem; box-shadow: 0 0 0 1px rgba(34,211,238,0.35) inset, 0 4px 20px rgba(34,211,238,0.22); transition: box-shadow 0.2s, transform 0.1s, filter 0.2s; }
-  .btn-primary:hover { filter: brightness(1.12); box-shadow: 0 0 0 1px rgba(34,211,238,0.55) inset, 0 6px 30px rgba(34,211,238,0.4), 0 6px 30px rgba(168,85,247,0.25); }
+  .btn-primary { position: relative; background: var(--cta); color: #fff; border: none; border-radius: var(--radius-sm); padding: 10px 18px; font-weight: 600; font-size: 0.92rem; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16); transition: box-shadow 0.2s, transform 0.1s, filter 0.2s; }
+  .btn-primary:hover { filter: brightness(1.12); }
   .btn-primary:active { transform: scale(0.98); }
   .btn-secondary { background: var(--glass); backdrop-filter: blur(10px); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 15px; font-size: 0.9rem; transition: border-color 0.15s, background 0.15s, box-shadow 0.2s; }
-  .btn-secondary:hover { border-color: var(--primary); background: var(--surface-alt); box-shadow: 0 0 18px rgba(34,211,238,0.16); }
-  .btn-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(255,59,107,0.4); border-radius: var(--radius-sm); padding: 8px 13px; font-size: 0.85rem; transition: background 0.15s; }
-  .btn-danger:hover { background: rgba(255,59,107,0.24); }
+  .btn-secondary:hover { border-color: var(--primary); background: var(--surface-alt); }
+  .btn-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); border-radius: var(--radius-sm); padding: 8px 13px; font-size: 0.85rem; transition: background 0.15s; }
+  .btn-danger:hover { background: color-mix(in srgb, var(--danger) 24%, transparent); }
   .error { color: var(--danger); font-size: 0.85rem; margin-top: 10px; min-height: 1.2em; }
   .success-msg { color: var(--ok); font-size: 0.85rem; margin-top: 10px; min-height: 1.2em; }
 
   .shell { display: none; grid-template-columns: 232px 1fr; min-height: 100vh; }
-  .sidebar { background: rgba(8,8,14,0.55); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-right: 1px solid var(--border); padding: 22px 16px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .sidebar { background: var(--bg-sidebar); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-right: 1px solid var(--border); padding: 22px 16px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
   .sidebar .brand { justify-content: flex-start; margin-bottom: 6px; padding-left: 4px; }
   .tenant-name { font-size: 0.83rem; color: var(--text-muted); padding: 0 4px 18px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
   .nav-section { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); opacity: 0.7; padding: 14px 12px 6px; }
   .nav-section:first-of-type { padding-top: 0; }
   .nav-item { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: var(--radius-sm); border: none; background: none; color: var(--text-muted); font-size: 0.92rem; font-weight: 500; text-align: left; width: 100%; margin-bottom: 2px; transition: background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s; }
   .nav-item:hover { background: var(--surface-alt); color: var(--text); transform: translateX(2px); }
-  .nav-item.active { background: linear-gradient(135deg, var(--primary-deep), var(--accent-deep)); color: #fff; font-weight: 700; box-shadow: 0 0 0 1px rgba(34,211,238,0.3) inset, 0 4px 18px rgba(34,211,238,0.25); }
+  .nav-item.active { background: var(--primary-soft); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 var(--primary); }
+  .nav-item.active svg { color: var(--primary); }
   .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
   .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); }
 
@@ -116,26 +85,23 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   .tab-view.active { display: block; animation: viewIn 0.45s cubic-bezier(.2,.8,.2,1); }
   @keyframes viewIn { from { opacity: 0; transform: translateY(14px); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
   .page-title { font-size: 1.5rem; margin-bottom: 4px; }
-  .page-sub { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 24px; }
+  .page-sub { margin-top: 0; color: var(--text-muted); font-size: 0.9rem; margin-bottom: 24px; }
 
   .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 26px; }
   .metric { position: relative; overflow: hidden; background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 20px 18px; box-shadow: var(--shadow-sm); transition: box-shadow 0.2s, transform 0.2s; }
-  .metric::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--primary), var(--primary-2)); box-shadow: 0 0 12px rgba(34,211,238,0.6); }
-  .metric:nth-child(2)::before { background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, white)); box-shadow: 0 0 12px rgba(168,85,247,0.6); }
-  .metric:nth-child(3)::before { background: linear-gradient(90deg, var(--primary-2), var(--accent)); box-shadow: 0 0 12px rgba(34,211,238,0.4); }
-  .metric:hover { box-shadow: var(--shadow-md), 0 0 26px rgba(34,211,238,0.14); transform: translateY(-3px); }
-  .metric .value { font-family: "Space Grotesk", sans-serif; font-size: 1.9rem; font-weight: 800; text-shadow: 0 0 24px rgba(34,211,238,0.28); }
+  .metric:hover { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+  .metric .value { font-family: var(--font); font-size: 1.9rem; font-weight: 800; }
   .metric .label { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
 
   .panel { background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 20px; box-shadow: var(--shadow-sm); }
-  .panel h3 { font-size: 1.02rem; margin-bottom: 16px; font-family: "Space Grotesk", sans-serif; }
+  .panel h3 { font-size: 1.02rem; margin-bottom: 16px; font-family: var(--font); }
 
   .chart { display: flex; align-items: flex-end; gap: 10px; height: 170px; padding-top: 10px; }
   .chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; }
   .chart-bars { display: flex; gap: 4px; align-items: flex-end; height: 136px; width: 100%; justify-content: center; }
   .chart-bar { width: 38%; border-radius: 5px 5px 2px 2px; min-height: 3px; transition: opacity 0.15s; }
-  .chart-bar.in { background: linear-gradient(180deg, var(--primary-2), var(--primary)); box-shadow: 0 0 10px rgba(34,211,238,0.5); }
-  .chart-bar.out { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, white), var(--accent)); box-shadow: 0 0 10px rgba(168,85,247,0.5); }
+  .chart-bar.in { background: linear-gradient(180deg, var(--primary-2), var(--primary)); box-shadow: 0 0 10px color-mix(in srgb, var(--primary) 50%, transparent); }
+  .chart-bar.out { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, white), var(--accent)); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 50%, transparent); }
   .chart-col:hover .chart-bar { opacity: 0.85; }
   .chart-col .day-label { font-size: 0.72rem; color: var(--text-muted); font-weight: 600; text-transform: capitalize; }
   .chart-legend { display: flex; gap: 18px; font-size: 0.8rem; color: var(--text-muted); margin-top: 12px; }
@@ -153,7 +119,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 
   .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
   .status-ok .status-dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg), 0 0 8px var(--ok); }
-  .status-warn .status-dot { background: var(--accent); box-shadow: 0 0 0 3px var(--warn-bg), 0 0 8px var(--accent); }
+  .status-warn .status-dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-bg); }
   .health-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
   .health-row:last-child { border-bottom: none; }
   .health-label { font-weight: 500; }
@@ -165,7 +131,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
      llamas, líder con corona, barra de puntos) — pedido explícito de
      Oscar tras ver la primera versión de este panel. */
   .padelMatch { background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 10px; }
-  .padelMatch.final { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset, 0 0 24px rgba(168,85,247,0.18); }
+  .padelMatch.final { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset, 0 0 24px color-mix(in srgb, var(--accent) 18%, transparent); }
   .padelCourt { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; font-weight: 700; }
   .padelTeam { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm); margin-bottom: 6px; transition: background 0.15s, box-shadow 0.15s; }
   .padelTeam:last-of-type { margin-bottom: 10px; }
@@ -182,17 +148,17 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
      no decorativos: top8 = quien clasificaría a semifinal hoy mismo. */
   .standingsRow.top8 { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--glass)); }
   .standingsRow.top3 { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, var(--glass)); }
-  .standingsRow.leader { box-shadow: 0 0 0 1px var(--accent) inset, 0 0 20px rgba(168,85,247,0.25); }
+  .standingsRow.leader { box-shadow: 0 0 0 1px var(--accent) inset, 0 0 20px color-mix(in srgb, var(--accent) 25%, transparent); }
   .standingsBar { position: absolute; inset: 0; right: auto; background: linear-gradient(90deg, var(--primary-deep), transparent); opacity: 0.3; z-index: 0; }
   .standingsRow.top3 .standingsBar { background: linear-gradient(90deg, var(--gold), transparent); opacity: 0.35; }
   .standingsRow > * { position: relative; z-index: 1; }
-  .standingsPos { font-family: "Space Grotesk", sans-serif; font-weight: 800; width: 24px; text-align: center; color: var(--text-muted); flex-shrink: 0; }
+  .standingsPos { font-family: var(--font); font-weight: 800; width: 24px; text-align: center; color: var(--text-muted); flex-shrink: 0; }
   .standingsRow.top3 .standingsPos { color: var(--gold); }
   .standingsRow.leader .standingsPos { color: var(--accent); }
   .standingsIcon { font-size: 1rem; flex-shrink: 0; }
   .standingsName { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .standingsStreak { font-size: 0.82rem; flex-shrink: 0; }
-  .standingsPoints { font-family: "Space Grotesk", sans-serif; font-weight: 800; font-size: 1.05rem; min-width: 42px; text-align: right; flex-shrink: 0; }
+  .standingsPoints { font-family: var(--font); font-weight: 800; font-size: 1.05rem; min-width: 42px; text-align: right; flex-shrink: 0; }
 
   /* Backlog de Agencia (padel): NO árbol de eliminación (Oscar fue
      explícito) — pestañas por ronda/fase, cada una con un grid de
@@ -201,40 +167,21 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   .padelTabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px; }
   .padelTab { background: var(--glass); border: 1px solid var(--border); color: var(--text-muted); border-radius: 999px; padding: 7px 16px; font-size: 0.85rem; font-weight: 600; transition: background 0.15s, color 0.15s, border-color 0.15s; }
   .padelTab:hover { color: var(--text); border-color: var(--primary); }
-  .padelTab.active { background: linear-gradient(135deg, var(--primary-deep), var(--accent-deep)); color: #fff; border-color: transparent; box-shadow: 0 0 0 1px rgba(34,211,238,0.3) inset; }
+  .padelTab.active { background: var(--cta); color: #fff; border-color: transparent; }
   .padelMatchGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 
   /* Backlog de Agencia (padel): "Limpiar / Iniciar nuevo torneo" — Oscar
      confirmó que borra de verdad inscripciones/marcadores (destructivo
      real), así que usa el mismo patrón de doble confirmación que "Zona de
      peligro" al borrar un tenant: escribir el nombre exacto para habilitar. */
-  .padelDangerZone { border: 1px solid rgba(255,59,107,0.35); border-radius: var(--radius-sm); padding: 14px 16px; margin-top: 16px; }
+  .padelDangerZone { border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); border-radius: var(--radius-sm); padding: 14px 16px; margin-top: 16px; }
   .padelDangerZone h4 { margin: 0 0 6px; color: var(--danger); font-size: 0.9rem; }
 
-  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
-  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
-  .badge.paused { background: var(--danger-bg); color: var(--danger); }
-  .badge.paused::before { background: var(--danger); }
-  .badge.active { background: var(--ok-bg); color: var(--ok); }
-  .badge.active::before { background: var(--ok); }
-  .badge.muted { background: var(--surface-alt); color: var(--text-muted); }
-  .badge.muted::before { background: var(--text-muted); }
 
-  .conv-layout { display: grid; grid-template-columns: 320px 1fr; gap: 18px; align-items: start; }
-  .conv-list { max-height: 640px; overflow-y: auto; }
-  .conv-list-item { padding: 13px; border-radius: var(--radius-sm); border: 1px solid transparent; cursor: pointer; margin-bottom: 5px; transition: background 0.12s, border-color 0.12s; }
-  .conv-list-item:hover { background: var(--surface-alt); }
-  .conv-list-item.selected { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 16px rgba(34,211,238,0.14); }
-  .conv-list-item .top { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; }
-  .conv-list-item .preview { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .conv-detail { min-height: 300px; }
-  .composer { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
-  .composer textarea { resize: vertical; }
-  .conv-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
   .msg-list { max-height: 480px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; padding-right: 6px; }
   .msg { max-width: 75%; padding: 10px 14px; border-radius: 16px; font-size: 0.88rem; box-shadow: var(--shadow-sm); }
   .msg.user { align-self: flex-start; background: var(--surface-alt); border-bottom-left-radius: 4px; }
-  .msg.assistant { align-self: flex-end; background: linear-gradient(135deg, var(--primary-deep), var(--accent-deep)); color: #fff; border-bottom-right-radius: 4px; box-shadow: 0 0 16px rgba(34,211,238,0.18); }
+  .msg.assistant { align-self: flex-end; background: color-mix(in srgb, var(--cta) 30%, var(--solid)); border: 1px solid color-mix(in srgb, var(--cta) 55%, transparent); border-bottom-right-radius: 4px; }
   .msg .meta { font-size: 0.68rem; opacity: 0.75; margin-top: 4px; }
 
   @media (max-width: 800px) {
@@ -245,9 +192,9 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     .nav-item { width: auto; white-space: nowrap; margin-bottom: 0; }
     .sidebar-footer { margin-top: 0; margin-left: auto; border-top: none; padding-top: 0; flex-shrink: 0; }
     .sidebar-footer button { width: auto; white-space: nowrap; }
-    .conv-layout { grid-template-columns: 1fr; }
   }
 </style>
+<link rel="stylesheet" href="/ui/theme.css">
 <link rel="stylesheet" href="/crm/crm.css">
 <script>document.documentElement.dataset.theme = localStorage.getItem("radamantisTheme") || "dark";</script>
 </head>
@@ -341,6 +288,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   </aside>
 
   <main class="main">
+    <nav class="crumbs" id="crumbs" aria-label="Ruta"></nav>
 
     <section class="tab-view active" id="tab-inicio">
       <h1 class="page-title">Inicio</h1>
@@ -649,7 +597,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
           <label>Color principal</label>
           <div style="display:flex;align-items:center;gap:10px;">
             <input type="color" id="brandingColorPicker" style="width:44px;height:38px;padding:2px;" />
-            <input type="text" id="brandingColor" placeholder="#22D3EE" style="max-width:140px;" />
+            <input type="text" id="brandingColor" placeholder="#00F2FE" style="max-width:140px;" />
           </div>
 
           <div style="margin-top:18px;display:flex;gap:10px;">
@@ -674,7 +622,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var ctx = canvas.getContext("2d");
   var w, h, particles, rafId;
-  var COLORS = ["34,211,238", "168,85,247"];
+  var COLORS = ["0,242,254", "59,130,246"];
 
   function resize() {
     w = canvas.width = window.innerWidth;
@@ -804,7 +752,25 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     document.querySelectorAll(".nav-item[data-tab]").forEach(function (b) { b.classList.toggle("active", b.dataset.tab === tab); });
     document.querySelectorAll(".tab-view").forEach(function (v) { v.classList.toggle("active", v.id === "tab-" + tab); });
     window.scrollTo(0, 0);
+    paintCrumbs();
     RadCRM.show(tab);
+  }
+
+  // Negocio / grupo del menú / pestaña: se lee del propio menú para que una
+  // pestaña nueva no tenga que registrarse en otro lado.
+  var businessName = "Radamantis";
+  function paintCrumbs() {
+    var active = document.querySelector(".nav-item.active");
+    var section = active;
+    while (section && !section.classList.contains("nav-section")) section = section.previousElementSibling;
+    var label = active.querySelector("svg").nextSibling.textContent.trim();
+    var parts = [businessName, section ? section.textContent : "", label].filter(Boolean);
+    document.getElementById("crumbs").replaceChildren.apply(document.getElementById("crumbs"), parts.map(function (text, i) {
+      var el = document.createElement("span");
+      el.textContent = text;
+      if (i === parts.length - 1) el.setAttribute("aria-current", "page");
+      return el;
+    }));
   }
   document.querySelectorAll(".nav-item[data-tab]").forEach(function (btn) {
     btn.addEventListener("click", function () { goTab(btn.dataset.tab); });
@@ -2107,6 +2073,8 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   function applyBranding(data) {
     var displayName = (data && (data.brandName || data.tenantName)) || "Radamantis";
     document.title = displayName + " · Mi consola";
+    businessName = displayName;
+    paintCrumbs();
 
     var brandEl = document.getElementById("sidebarBrand");
     brandEl.innerHTML = "";
@@ -2131,8 +2099,14 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     nameSpan.textContent = displayName;
     brandEl.appendChild(nameSpan);
 
-    var color = (data && data.brandColor) || "#22D3EE";
-    document.documentElement.style.setProperty("--primary", color);
+    var rootStyle = document.documentElement.style;
+    if (data && data.brandColor) {
+      rootStyle.setProperty("--primary", data.brandColor);
+      rootStyle.setProperty("--cta", "color-mix(in srgb, " + data.brandColor + " 48%, black)");
+    } else {
+      rootStyle.removeProperty("--primary");
+      rootStyle.removeProperty("--cta");
+    }
   }
 
   function loadBranding() {
@@ -2141,7 +2115,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
       document.getElementById("brandingName").value = data.brandName || "";
       document.getElementById("brandingLogoUrl").value = data.brandLogoUrl || "";
       document.getElementById("brandingColor").value = data.brandColor || "";
-      document.getElementById("brandingColorPicker").value = data.brandColor || "#22d3ee";
+      document.getElementById("brandingColorPicker").value = data.brandColor || "#00f2fe";
     });
   }
 

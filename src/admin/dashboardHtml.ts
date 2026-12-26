@@ -1,26 +1,9 @@
-// Etapa 8.5: dashboard admin — sidebar + breadcrumb + grid de tarjetas por
-// bot. Tercera ronda de paleta (2026-08-31): la primera pasada (azul
-// eléctrico + dorado) no le gustó a Oscar visualmente — pidió explorar
-// azules/verdes/negros/amarillos en su lugar, confirmó "azul domina" al
-// preguntarle. Paleta actual: azul eléctrico #2563EB (primario) + verde
-// esmeralda #10B981 (accent) — sigue siendo dark mode profundo (#0a0a0f) con
-// glassmorphism, glow y canvas de partículas, misma FAMILIA visual que
-// /console pero deliberadamente DISTINTA (Oscar: "no quiero que utilices la
-// misma paleta de colores que el de cliente... para que se note visualmente
-// que estoy en consolas diferentes") — nunca cian/violeta como la consola.
-// --primary-deep/--accent-deep (color-mix 42%/black, mismo % que
-// consoleHtml.ts) existen por la misma razón que allá: texto blanco sobre un
-// fondo neón brillante falla contraste, así que los botones sólidos usan la
-// versión oscurecida — recalcular estos números si se vuelve a cambiar la
-// paleta. --ok es su propio token (verde brillante #2CFCB4, distinto del
-// verde esmeralda de --accent) para que un LED de "todo bien" nunca dependa
-// de si --accent es o no verde ese día. --warning se volvió amarillo puro
-// (#FACC15, antes ámbar #F5A623) para sumar el amarillo que Oscar pidió sin
-// agregar un cuarto color decorativo — sigue siendo la señal real de
-// "necesita atención" en el grid de bots y en los LEDs del diagrama de
-// Flujo, nunca decorativo. --danger se queda igual (#FF4D6D, semántico,
-// ajeno a esta ronda de paleta). Nunca la paleta de Forja. Consume
-// exclusivamente /api/admin/* (D9).
+// Panel de super-admin. Superficies, bordes, estados y tipografía salen de
+// public/ui/theme.css, compartido con /console; aquí viven el acento del
+// panel (azul eléctrico para acciones y selección, cian para enlaces y el
+// flujo) y sus componentes propios. El verde queda reservado para "en
+// línea" y el ámbar para "necesita atención": nunca son decorativos.
+// Consume exclusivamente /api/admin/* (D9).
 export const DASHBOARD_HTML = `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -29,55 +12,32 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 <title>Radamantis · Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/ui/theme.css">
 <style>
   :root {
-    --bg: #0a0a0f;
-    --bg-sidebar: rgba(6,6,12,0.6);
-    --glass: rgba(255,255,255,0.045);
-    --surface-alt: rgba(255,255,255,0.065);
     --primary: #2563EB;
-    --primary-2: color-mix(in srgb, var(--primary) 55%, white);
-    --primary-deep: color-mix(in srgb, var(--primary) 42%, black);
-    --primary-soft: color-mix(in srgb, var(--primary) 18%, transparent);
-    --accent: #10B981;
-    --accent-deep: color-mix(in srgb, var(--accent) 42%, black);
-    --ok: #2CFCB4;
-    --text: #F1F5FF;
-    --text-muted: #9098C2;
-    --panel: rgba(255,255,255,0.045);
-    --border: rgba(255,255,255,0.12);
-    --warning: #FACC15;
-    --danger: #FF4D6D;
-    --danger-deep: color-mix(in srgb, var(--danger) 42%, black);
-    --radius: 16px;
-    --radius-sm: 10px;
-    --shadow-sm: 0 2px 10px rgba(0,0,0,0.35);
-    --shadow-md: 0 10px 32px rgba(0,0,0,0.5);
-    --shadow-lg: 0 28px 70px rgba(0,0,0,0.6);
+    --accent: #00F2FE;
   }
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
-  html { background: var(--bg); }
   body {
     display: grid;
     grid-template-columns: 240px 1fr;
     min-height: 100vh;
-    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-    background: var(--bg);
     color: var(--text);
     position: relative;
     z-index: 1;
   }
   code, .mono { font-family: "Fira Code", "SF Mono", monospace; }
   a { color: inherit; }
-  h1, h2, h3 { margin: 0; font-family: "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: -0.01em; }
+  h1, h2, h3 { margin: 0; font-family: var(--font); font-weight: 700; letter-spacing: -0.01em; }
   svg { display: block; }
   ::placeholder { color: var(--text-muted); opacity: 0.65; }
-  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(37,99,235,0.18); border-radius: 4px; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 18%, transparent); border-radius: 4px; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--surface-alt); border-radius: 8px; }
@@ -105,8 +65,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     z-index: 2;
   }
   .sidebar-logo { padding: 0 8px; }
-  .sidebar-logo .name { font-weight: 800; font-size: 1.05rem; font-family: "Space Grotesk", sans-serif; letter-spacing: 0.02em; text-shadow: 0 0 20px rgba(37,99,235,0.35); }
-  .sidebar-logo .plan { font-family: "Fira Code", monospace; font-size: 0.65rem; letter-spacing: 0.08em; color: var(--text-muted); text-transform: uppercase; }
+  .sidebar-logo .name { font-weight: 800; font-size: 1.02rem; letter-spacing: 0.06em; }
+  .sidebar-logo .plan { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.16em; color: var(--text-muted); text-transform: uppercase; white-space: nowrap; margin-top: 4px; }
   .sidebar-nav { display: flex; flex-direction: column; gap: 2px; }
   .nav-item {
     all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px;
@@ -114,19 +74,34 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     border-left: 2px solid transparent; transition: background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
   }
   .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
-  .nav-item.active { background: var(--primary-soft); color: var(--text); border-left-color: var(--primary); box-shadow: 0 0 16px rgba(37,99,235,0.18); }
+  .nav-item.active { background: var(--primary-soft); color: var(--text); border-left-color: var(--accent); font-weight: 600; }
+  .nav-item.active svg { color: var(--accent); }
   .nav-item:hover:not(.active) { color: var(--text); background: var(--surface-alt); transform: translateX(2px); }
 
   /* --- Main --- */
-  .main { padding: 28px 32px; overflow-x: hidden; }
-  .topbar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 22px; flex-wrap: wrap; gap: 12px; }
-  .breadcrumb { font-family: "Fira Code", monospace; font-size: 0.7rem; letter-spacing: 0.08em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; }
+  .main { padding: 28px 32px; overflow-x: hidden; min-width: 0; }
+  .topbar { position: relative; display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 22px; flex-wrap: wrap; gap: 12px; }
+  .bots-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .page-title { font-size: 1.5rem; font-weight: 700; }
-  .count-badge { border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: 0.75rem; font-family: "Fira Code", monospace; color: var(--text-muted); }
+  .title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .search { position: relative; width: 290px; }
+  .search svg { position: absolute; left: 12px; top: 50%; margin-top: -8px; width: 16px; height: 16px; color: var(--text-muted); pointer-events: none; }
+  .search input { width: 100%; height: 40px; padding: 0 58px 0 36px; }
+  .search kbd { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font: 500 0.7rem var(--font); color: var(--text-muted); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; pointer-events: none; }
+  .search input:focus + kbd { opacity: 0; }
+  #newBotBtn { height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 16px; }
+  .filters { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .seg { display: flex; gap: 4px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px; overflow-x: auto; max-width: 100%; }
+  .seg button, .seg button:hover { all: unset; box-sizing: border-box; cursor: pointer; padding: 6px 12px; border-radius: 7px; font-size: 0.82rem; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+  .seg button:focus-visible { outline: 2px solid var(--accent); }
+  .seg .n { opacity: 0.75; margin-left: 5px; font-variant-numeric: tabular-nums; }
   .tab-view { display: none; }
   .tab-view.active { display: block; }
 
-  h2.section-title { font-size: 1rem; color: var(--accent); margin: 28px 0 12px; display: flex; align-items: center; gap: 8px; text-shadow: 0 0 16px rgba(16,185,129,0.28); }
+  h2.section-title { font-size: 1.02rem; margin: 32px 0 12px; display: flex; align-items: center; gap: 8px; }
+  h2.section-title > svg { color: var(--accent); }
   .panel { background: var(--panel); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
 
   /* --- Backlog (Agencia: tablero Kanban de modificaciones pendientes a
@@ -143,50 +118,48 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   .kanbanCard.dragging { opacity: 0.4; }
   .kanbanCardTitle { font-weight: 600; font-size: 0.92rem; }
   .kanbanCardDesc { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; white-space: pre-wrap; }
-  .kanbanCardNotes { font-size: 0.76rem; color: var(--accent); margin-top: 6px; font-style: italic; white-space: pre-wrap; }
+  .kanbanCardNotes { font-size: 0.76rem; color: var(--primary-2); margin-top: 6px; font-style: italic; white-space: pre-wrap; }
   .kanbanCardActions { display: flex; gap: 6px; margin-top: 8px; }
   .kanbanCardActions button { font-size: 0.72rem; padding: 4px 8px; }
 
   /* --- Conectores (Agencia: canales disponibles con íconos reales) --- */
-  .connector-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; margin-bottom: 6px; }
-  .connector-card {
-    background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px;
-    cursor: pointer; transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease; text-align: center;
-  }
-  .connector-card:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: 0 0 18px rgba(37,99,235,0.22); }
-  .connector-card.selected { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 18px rgba(37,99,235,0.22); }
-  .connector-card.disabled { cursor: default; opacity: 0.45; }
-  .connector-card.disabled:hover { border-color: var(--border); transform: none; }
-  .connector-icon { width: 36px; height: 36px; flex-shrink: 0; }
+  .connector-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 6px; }
+  .connector-grid.wide { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+  button.connector-card, button.connector-card:hover { all: unset; box-sizing: border-box; background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 13px 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: border-color 150ms ease, background 150ms ease; }
+  button.connector-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  button.connector-card.selected { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
+  button.connector-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .connector-text { min-width: 0; display: grid; gap: 3px; justify-items: start; }
+  .connector-icon { width: 30px; height: 30px; flex-shrink: 0; color: var(--accent); }
   .connector-icon svg { width: 100%; height: 100%; }
-  .connector-name { font-size: 0.82rem; font-weight: 600; }
-  .connector-status { font-size: 0.68rem; color: var(--text-muted); }
+  .connector-name { font-size: 0.88rem; font-weight: 600; }
+  .connector-status { font-size: 0.76rem; line-height: 1.4; color: var(--text-muted); }
   .channel-row-icon { width: 20px; height: 20px; flex-shrink: 0; display: inline-flex; }
   .channel-row-icon svg { width: 100%; height: 100%; }
   .channel-field-group { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 200px; }
   .channel-field-group label { font-size: 0.72rem; color: var(--text-muted); }
 
   /* --- Bot cards --- */
-  .bot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-bottom: 8px; }
+  .bot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 8px; }
   .bot-card {
     background: var(--panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 18px; display: flex; flex-direction: column; gap: 12px;
     transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
     box-shadow: var(--shadow-sm);
   }
-  .bot-card:hover { border-color: var(--primary); transform: translateY(-3px); box-shadow: var(--shadow-md), 0 0 22px rgba(37,99,235,0.14); }
+  .bot-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); box-shadow: var(--shadow-md); }
   .bot-card-header { display: flex; justify-content: space-between; align-items: flex-start; }
-  .bot-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--primary-soft); display: flex; align-items: center; justify-content: center; color: var(--primary); }
+  .bot-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--primary-soft); border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent); display: flex; align-items: center; justify-content: center; color: var(--accent); }
   .bot-icon svg { width: 22px; height: 22px; }
-  .bot-badge { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); white-space: nowrap; }
-  .bot-name { font-weight: 600; font-size: 1rem; }
+  .bot-badge { font-size: 0.66rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; padding: 4px 10px; border-radius: 7px; background: var(--surface-alt); color: var(--text-muted); white-space: nowrap; }
+  .bot-name { font-weight: 600; font-size: 1.02rem; overflow-wrap: anywhere; }
+  .bot-meta { font-size: 0.8rem; color: var(--text-muted); }
   .bot-endpoint { font-family: "Fira Code", monospace; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bot-card-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 10px; font-size: 0.78rem; }
   .status-line { display: flex; align-items: center; gap: 6px; color: var(--text-muted); }
   .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .status-dot.ok { background: var(--ok); box-shadow: 0 0 6px var(--ok); animation: pulse-led 1.8s ease-in-out infinite; }
-  .status-dot.necesita_atencion { background: var(--warning); box-shadow: 0 0 6px var(--warning); }
+  .status-dot.necesita_atencion { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
   .status-dot.error { background: var(--danger); box-shadow: 0 0 6px var(--danger); animation: pulse-led-danger 1.4s ease-in-out infinite; }
   .status-dot.idle { background: var(--ok); box-shadow: 0 0 4px var(--ok); }
   @keyframes pulse-led {
@@ -198,72 +171,89 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     50% { opacity: 0.45; box-shadow: 0 0 10px var(--danger); }
   }
 
-  .flow-canvas { position: relative; padding: 30px 10px 50px; min-width: max-content; }
-  .flow-connectors { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
-  .flow-line { fill: none; stroke: #3A4A6B; stroke-width: 2; }
-  .flow-line-solid { stroke-dasharray: 6 5; animation: flow-march 0.9s linear infinite; }
-  .flow-line-dashed { stroke-dasharray: 3 6; opacity: 0.8; animation: flow-march 1.4s linear infinite; }
-  @keyframes flow-march { to { stroke-dashoffset: -22; } }
-  @media (prefers-reduced-motion: reduce) {
-    .flow-line-solid, .flow-line-dashed { animation: none; }
-  }
-  .flow-main-row { display: flex; gap: 70px; align-items: center; position: relative; z-index: 2; }
-  .flow-resource-row { display: flex; gap: 22px; flex-wrap: nowrap; margin-top: 90px; position: relative; z-index: 2; }
-  .flow-node { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 168px; flex-shrink: 0; }
-  .flow-node.flow-node-main { border-color: var(--primary); box-shadow: 0 0 14px rgba(37,99,235,0.22); }
-  .flow-node-title { font-weight: 600; font-size: 0.88rem; display: flex; align-items: center; gap: 7px; }
-  .flow-node-icon { width: 17px; height: 17px; flex-shrink: 0; color: var(--primary); }
+  #flowDiagram { padding: 0; overflow: hidden; }
+  .flow-scroll { overflow-x: auto; background: radial-gradient(color-mix(in srgb, var(--text-muted) 30%, transparent) 1px, transparent 1.2px) 0 0 / 20px 20px, var(--bg); }
+  .flow-canvas { position: relative; padding: 34px 24px 38px; }
+  .flow-connectors { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 1; overflow: visible; }
+  .flow-line { fill: none; stroke-width: 2; }
+  .flow-line-solid { stroke: var(--accent); stroke-dasharray: 7 5; animation: flow-march 0.9s linear infinite; }
+  .flow-line-dashed { stroke: #6478A5; stroke-width: 1.5; stroke-dasharray: 3 5; }
+  .flow-arrow-solid { fill: var(--accent); }
+  .flow-arrow-dashed { fill: #6478A5; }
+  @keyframes flow-march { to { stroke-dashoffset: -24; } }
+  .flow-main-row { display: flex; gap: 96px; align-items: flex-start; justify-content: center; position: relative; z-index: 2; }
+  .flow-main-row .flow-node { width: 210px; }
+  .flow-resource-row { display: flex; gap: 18px; justify-content: center; margin-top: 84px; position: relative; z-index: 2; }
+  .flow-node { background: var(--solid); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px; flex-shrink: 0; box-shadow: var(--shadow-sm); }
+  .flow-node.flow-node-main { margin-top: 34px; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), 0 0 30px color-mix(in srgb, var(--accent) 26%, transparent); }
+  .flow-resource-row .flow-node { flex: 1 1 0; min-width: 0; max-width: 220px; }
+  .flow-node-title { font-weight: 600; font-size: 0.88rem; display: flex; align-items: center; gap: 8px; }
+  .flow-node-icon { width: 17px; height: 17px; flex-shrink: 0; color: var(--accent); }
   .flow-node-title .status-dot { margin-left: auto; }
-  .flow-node-detail { font-size: 0.76rem; color: var(--text-muted); margin-top: 4px; line-height: 1.45; }
-  .flow-node.flow-node-off { opacity: 0.4; }
-  .flow-legend { display: flex; gap: 22px; font-size: 0.75rem; color: var(--text-muted); margin-top: 6px; align-items: center; flex-wrap: wrap; }
-  .flow-legend-line { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--text-muted); vertical-align: middle; margin-right: 6px; }
-  .flow-legend-line.dashed { border-top-style: dashed; }
+  .flow-node-detail { font-size: 0.77rem; color: var(--text-muted); margin-top: 4px; line-height: 1.45; }
+  .flow-node.flow-node-off { border-style: dashed; }
+  .flow-node.flow-node-off .flow-node-title > span:not(.status-dot), .flow-node.flow-node-off .flow-node-detail { opacity: 0.6; }
+  .flow-legend { display: flex; gap: 22px; font-size: 0.78rem; color: var(--text-muted); padding: 12px 18px; border-bottom: 1px solid var(--border); align-items: center; flex-wrap: wrap; }
+  .flow-legend > span { display: inline-flex; align-items: center; gap: 8px; }
+  .flow-legend-line { width: 24px; height: 0; border-top: 2px solid var(--accent); }
+  .flow-legend-line.dashed { border-top: 2px dashed #6478A5; }
 
   @media (prefers-reduced-motion: reduce) {
     .status-dot.ok { animation: none; }
   }
-  .bot-card-link {
-    color: var(--primary); font-weight: 600; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;
-    cursor: pointer; background: none; border: none; padding: 0; font-family: inherit;
-  }
+  .bot-card-link, .bot-card-link:hover { all: unset; color: var(--accent); font-weight: 600; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .bot-card-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .bot-card-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
   .bot-card-link svg { width: 14px; height: 14px; }
 
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
   th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
-  th { color: var(--accent); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  th { color: var(--text-muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; }
 
-  input, select, button, textarea { font-family: inherit; font-size: 0.9rem; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--glass); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
+  option { background: var(--solid); color: var(--text); }
+  input, select, button, textarea { font-family: inherit; font-size: 0.9rem; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--glass); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
   textarea { width: 100%; min-height: 90px; }
   button { cursor: pointer; transition: filter 150ms ease, box-shadow 150ms ease; }
   button:hover { filter: brightness(1.1); }
-  button:not(.secondary):not(.link-btn) { background: linear-gradient(135deg, var(--primary-deep), var(--accent-deep)); border-color: transparent; color: #fff; font-weight: 600; box-shadow: 0 0 0 1px rgba(37,99,235,0.35) inset, 0 4px 18px rgba(37,99,235,0.2); }
-  button:not(.secondary):not(.link-btn):hover { box-shadow: 0 0 0 1px rgba(37,99,235,0.55) inset, 0 6px 26px rgba(37,99,235,0.35); }
-  button.secondary { background: var(--glass); color: var(--accent); border-color: var(--accent); display: inline-flex; align-items: center; gap: 6px; }
-  button.secondary:hover { box-shadow: 0 0 14px rgba(16,185,129,0.22); }
+  button:where(:not(.secondary)) { background: var(--cta); border-color: transparent; color: #fff; font-weight: 600; }
+  button.secondary { background: var(--glass); color: var(--text); border-color: var(--border); display: inline-flex; align-items: center; gap: 6px; }
+  button.secondary:hover { border-color: var(--accent); }
   button.secondary svg { width: 14px; height: 14px; }
   form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  #tenantForm { display: block; }
+  #channelForm { align-items: flex-end; }
   .error { color: var(--danger); font-size: 0.85rem; margin-top: 8px; }
   .success-msg { color: var(--ok); font-size: 0.85rem; margin-top: 8px; }
   .empty { opacity: 0.6; font-size: 0.85rem; }
   option:disabled { color: #4A5568; }
 
-  .metrics { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 16px; }
-  .metric { min-width: 110px; }
-  .metric .value { font-size: 1.4rem; font-weight: 700; font-family: "Space Grotesk", sans-serif; text-shadow: 0 0 18px rgba(37,99,235,0.25); }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .metric { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+  .metric .value { font-size: 1.4rem; font-weight: 700; font-family: var(--font); }
   .metric .label { font-size: 0.75rem; color: var(--text-muted); }
-  .status-ok { color: var(--ok); }
-  .status-necesita_atencion { color: var(--warning); }
   #tenantDetail { display: none; }
 
   #authGate { grid-column: 1 / -1; max-width: 420px; margin: 100px auto; text-align: center; animation: authIn 0.7s cubic-bezier(.2,.8,.2,1); }
   #authGate .panel { text-align: left; }
-  #authGate .panel:first-of-type { box-shadow: var(--shadow-lg), 0 0 60px rgba(37,99,235,0.1), 0 0 90px rgba(16,185,129,0.06); }
+  #authGate .panel:first-of-type { box-shadow: var(--shadow-lg); }
   @keyframes authIn { from { opacity: 0; transform: translateY(24px) scale(0.98); } to { opacity: 1; transform: none; } }
 
+  /* Aviso de sesión real del cliente, encima de su consola. */
+  #consolePreviewOverlay { display: none; position: fixed; inset: 0; z-index: 100; background: var(--bg); flex-direction: column; }
+  .session-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 16px; background: var(--solid); border-bottom: 1px solid var(--warn); font-size: 0.86rem; color: var(--text-muted); }
+  .session-bar > div { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .session-bar strong { color: var(--text); }
+  .session-bar button { flex: none; }
+
+  @media (max-width: 1100px) { .bot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 768px) {
-    body { grid-template-columns: 1fr; }
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .bot-grid { grid-template-columns: minmax(0, 1fr); }
+    .bots-tools, .search { width: 100%; }
+    .search { flex: 1; }
+    .search kbd { display: none; }
+    .session-bar p { display: none; }
     .sidebar { flex-direction: row; align-items: center; overflow-x: auto; gap: 16px; padding: 12px 16px; position: sticky; top: 0; height: auto; z-index: 10; }
     .sidebar-nav { flex-direction: row; }
     .main { padding: 20px; }
@@ -335,34 +325,40 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
   <!-- Tab: Bots -->
   <section class="tab-view active" id="tab-bots">
-    <div class="topbar">
+    <div class="topbar" id="botsTopbar">
       <div>
-        <div class="breadcrumb">Panel / Bots</div>
-        <h1 class="page-title">Bots</h1>
+        <nav class="crumbs" aria-label="Ruta"><span>Panel</span><span aria-current="page">Bots</span></nav>
+        <div class="title-row"><h1 class="page-title">Bots</h1><span class="c-chip" id="botsCountBadge">0 bots</span></div>
       </div>
-      <span class="count-badge" id="botsCountBadge">0 bots</span>
+      <div class="bots-tools">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+          <input id="botSearch" type="search" placeholder="Buscar bot..." aria-label="Buscar bot" autocomplete="off" />
+          <kbd id="searchKey">⌘K</kbd>
+        </div>
+        <button type="button" id="newBotBtn">+ Nuevo Bot</button>
+      </div>
     </div>
 
-    <div id="tenantDetail" class="panel">
-      <button class="secondary" id="closeDetailBtn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
-        Volver a bots
-      </button>
-      <h3 style="margin:14px 0" id="detailTitle">Detalle</h3>
+    <div id="tenantDetail">
+      <nav class="crumbs" aria-label="Ruta"><span>Panel</span><span><button type="button" id="closeDetailBtn">Bots</button></span><span aria-current="page" id="detailCrumb"></span></nav>
+      <div class="title-row" style="margin-bottom:18px"><h1 class="page-title" id="detailTitle"></h1><span class="bot-badge" id="detailVertical"></span><span id="detailState"></span></div>
       <div class="metrics" id="detailMetrics"></div>
 
       <h2 class="section-title">Flujo</h2>
       <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Así está armado este bot ahora mismo — datos reales, no una maqueta.</p>
-      <div class="panel" id="flowDiagram" style="overflow-x:auto">
-        <div class="flow-canvas" id="flowCanvas">
-          <svg class="flow-connectors" id="flowConnectors"></svg>
-          <div class="flow-main-row" id="flowMainRow"></div>
-          <div class="flow-resource-row" id="flowResourceRow"></div>
-        </div>
+      <div class="panel" id="flowDiagram">
         <div class="flow-legend">
           <span><span class="flow-legend-line solid"></span>flujo de mensajes</span>
           <span><span class="flow-legend-line dashed"></span>recursos del agente</span>
-          <span><span class="status-dot ok" style="display:inline-block"></span>actividad en los últimos 5 min</span>
+          <span><span class="status-dot ok"></span>actividad en los últimos 5 min</span>
+        </div>
+        <div class="flow-scroll" id="flowScroll">
+          <div class="flow-canvas" id="flowCanvas">
+            <svg class="flow-connectors" id="flowConnectors" aria-hidden="true"></svg>
+            <div class="flow-main-row" id="flowMainRow"></div>
+            <div class="flow-resource-row" id="flowResourceRow"></div>
+          </div>
         </div>
       </div>
 
@@ -479,8 +475,12 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     </div>
 
     <div id="botsListView">
+      <div class="filters">
+        <div class="seg" id="botSegments" role="group" aria-label="Filtrar por estado"></div>
+        <select id="botVerticalFilter" aria-label="Filtrar por giro"></select>
+      </div>
       <div class="bot-grid" id="botGrid"></div>
-      <p class="empty" id="tenantsEmpty" style="display:none">Sin tenants todavía.</p>
+      <p class="empty" id="tenantsEmpty" style="display:none"></p>
 
       <div id="tenantCreateSection">
         <h2 class="section-title">
@@ -489,7 +489,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         </h2>
         <div class="panel">
           <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Elige el giro del negocio — define el tono del bot, qué puede hacer (agenda de citas o solo preguntas) y qué documentos de KB conviene subir después.</p>
-          <div class="connector-grid" id="verticalGrid"></div>
+          <div class="connector-grid wide" id="verticalGrid"></div>
           <button type="button" class="secondary" id="verticalToggle" style="margin-top:10px"></button>
 
           <form id="tenantForm" style="margin-top:16px">
@@ -546,7 +546,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   <section class="tab-view" id="tab-handoffs">
     <div class="topbar">
       <div>
-        <div class="breadcrumb">Panel / Handoffs</div>
+        <nav class="crumbs" aria-label="Ruta"><span>Panel</span><span aria-current="page">Handoffs</span></nav>
         <h1 class="page-title">Handoffs abiertos</h1>
       </div>
     </div>
@@ -563,7 +563,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   <section class="tab-view" id="tab-usage">
     <div class="topbar">
       <div>
-        <div class="breadcrumb">Panel / Uso</div>
+        <nav class="crumbs" aria-label="Ruta"><span>Panel</span><span aria-current="page">Uso</span></nav>
         <h1 class="page-title">Uso y costos</h1>
       </div>
     </div>
@@ -596,7 +596,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   <section class="tab-view" id="tab-team">
     <div class="topbar">
       <div>
-        <div class="breadcrumb">Panel / Equipo</div>
+        <nav class="crumbs" aria-label="Ruta"><span>Panel</span><span aria-current="page">Equipo</span></nav>
         <h1 class="page-title">Equipo</h1>
       </div>
     </div>
@@ -628,7 +628,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   <section class="tab-view" id="tab-platform">
     <div class="topbar">
       <div>
-        <div class="breadcrumb">Panel / Plataforma</div>
+        <nav class="crumbs" aria-label="Ruta"><span>Panel</span><span aria-current="page">Plataforma</span></nav>
         <h1 class="page-title">Plataforma</h1>
       </div>
     </div>
@@ -639,7 +639,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       Meta (WhatsApp, Facebook e Instagram)
     </h2>
     <div class="panel">
-      <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Pasos en <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener" style="color:var(--primary)">developers.facebook.com/apps</a>:</p>
+      <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Pasos en <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener" style="color:var(--accent)">developers.facebook.com/apps</a>:</p>
       <ol style="font-size:0.85rem;color:var(--text-muted);padding-left:18px;margin-top:0">
         <li>Crea una app de tipo "Negocio" y agrega <strong>WhatsApp</strong>, <strong>Messenger</strong>, <strong>Instagram</strong> y <strong>Inicio de sesión con Facebook para empresas</strong>. Copia abajo el App ID y el App Secret (Configuración, Básica).</li>
         <li>En Webhooks pega la URL y el Verify Token de abajo. En <em>WhatsApp Business Account</em> suscribe <code>messages</code>, <code>message_template_status_update</code>, <code>template_category_update</code>, <code>user_preferences</code>, <code>account_update</code> y <code>smb_message_echoes</code>. En <em>Page</em> e <em>Instagram</em>, <code>messages</code> y <code>messaging_postbacks</code>.</li>
@@ -692,7 +692,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   <section class="tab-view" id="tab-backlog">
     <div class="topbar">
       <div>
-        <div class="breadcrumb">Panel / Backlog</div>
+        <nav class="crumbs" aria-label="Ruta"><span>Panel</span><span aria-current="page">Backlog</span></nav>
         <h1 class="page-title">Backlog</h1>
       </div>
     </div>
@@ -701,7 +701,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     <div class="panel">
       <h3 style="margin-top:0">+ Nueva tarea</h3>
       <form id="backlogForm">
-        <input id="backlogTitleInput" placeholder="Título (ej. 'Agregar recordatorio de cita por SMS')" required style="margin-bottom:8px" />
+        <input id="backlogTitleInput" placeholder="Título (ej. 'Agregar recordatorio de cita por SMS')" required style="flex:1 1 100%" />
         <textarea id="backlogDescInput" placeholder="Detalle (opcional)" style="width:100%;min-height:60px;margin-bottom:8px"></textarea>
         <button type="submit">Agregar</button>
       </form>
@@ -744,10 +744,10 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
      localStorage bajo las MISMAS llaves que usa /console (mismo origen),
      y se restaura el valor anterior al cerrar para no pisar una sesión
      real que Oscar pudiera tener abierta en otra pestaña. -->
-<div id="consolePreviewOverlay" style="display:none;position:fixed;inset:0;z-index:100;background:var(--bg);flex-direction:column">
-  <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--bg-sidebar);backdrop-filter:blur(14px)">
-    <span style="font-size:0.88rem;color:var(--text-muted)">Viendo la consola de <strong id="consolePreviewTenantLabel"></strong> — es la sesión real de este cliente: cualquier acción aquí (responder un mensaje, cambiar config) es real, no una simulación.</span>
-    <button type="button" class="secondary" id="closeConsolePreviewBtn">Cerrar</button>
+<div id="consolePreviewOverlay" role="dialog" aria-modal="true" aria-label="Consola del cliente">
+  <div class="session-bar">
+    <div><span class="state warn alert">Sesión real</span><span>Estás en la consola de <strong id="consolePreviewTenantLabel"></strong></span><p style="margin:0">Lo que respondas o cambies aquí le llega de verdad a este cliente.</p></div>
+    <button type="button" class="secondary" id="closeConsolePreviewBtn">Cerrar consola</button>
   </div>
   <iframe id="consolePreviewFrame" style="flex:1;border:none;width:100%"></iframe>
 </div>
@@ -759,7 +759,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var ctx = canvas.getContext("2d");
   var w, h, particles, rafId;
-  var COLORS = ["37,99,235", "16,185,129"];
+  var COLORS = ["37,99,235", "0,242,254"];
 
   function resize() {
     w = canvas.width = window.innerWidth;
@@ -898,6 +898,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     document.getElementById("navPlatform").style.display = admin ? "" : "none";
     document.getElementById("navBacklog").style.display = admin ? "" : "none";
     document.getElementById("tenantCreateSection").style.display = admin ? "" : "none";
+    document.getElementById("newBotBtn").style.display = admin ? "" : "none";
     document.getElementById("deleteTenantPanel").style.display = admin ? "" : "none";
   }
 
@@ -907,41 +908,140 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       document.querySelectorAll(".tab-view").forEach(function (v) { v.classList.remove("active"); });
       btn.classList.add("active");
       document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "bots") showBotsList();
     });
   });
 
-  var STATUS_LABELS = { ok: "EN LÍNEA", necesita_atencion: "Necesita atención" };
+  // Un bot sin canal no puede contestarle a nadie: no se anuncia "en línea".
+  function botStatus(openHandoffs, channelCount) {
+    if (openHandoffs > 0) return "attention";
+    return channelCount > 0 ? "online" : "offline";
+  }
+  var BOT_STATES = {
+    online: { label: "EN LÍNEA", cls: "ok", filter: "En línea" },
+    attention: { label: "Necesita atención", cls: "warn alert", filter: "Necesitan atención" },
+    offline: { label: "Sin canal", cls: "", filter: "Sin canal" },
+  };
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function stateBadge(status) { return el("span", "state " + BOT_STATES[status].cls, BOT_STATES[status].label); }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function searchable(text) { return text.normalize("NFD").replace(/\\p{M}/gu, "").toLowerCase(); }
+
+  var tenants = [];
+  var botFilter = "all";
+  var VERTICAL_NAMES = {};
+  function verticalName(id) { return VERTICAL_NAMES[id] || id.replace(/_/g, " "); }
 
   function loadTenants() {
     return api("/tenants").then(function (data) {
-      var grid = document.getElementById("botGrid");
-      grid.innerHTML = "";
-      document.getElementById("tenantsEmpty").style.display = data.tenants.length ? "none" : "block";
-      document.getElementById("botsCountBadge").textContent = data.tenants.length + (data.tenants.length === 1 ? " bot" : " bots");
-
-      data.tenants.forEach(function (t) {
-        var statusKey = t.open_handoffs > 0 ? "necesita_atencion" : "ok";
-        var card = document.createElement("div");
-        card.className = "bot-card";
-        card.innerHTML =
-          "<div class='bot-card-header'>" +
-            "<div class='bot-icon'>" + BOT_ICON_SVG + "</div>" +
-            "<span class='bot-badge'>" + t.vertical_id + "</span>" +
-          "</div>" +
-          "<div>" +
-            "<div class='bot-name'>" + t.name + "</div>" +
-            "<div class='bot-endpoint mono'>" + t.id + "</div>" +
-          "</div>" +
-          "<div class='bot-card-footer'>" +
-            "<span class='status-line'><span class='status-dot " + statusKey + "'></span>" + STATUS_LABELS[statusKey] + "</span>" +
-            "<button class='bot-card-link'>Ver detalle " + ARROW_SVG + "</button>" +
-          "</div>";
-        card.querySelector(".bot-card-link").addEventListener("click", function () { openTenantDetail(t.id); });
-        observeReveal(card);
-        grid.appendChild(card);
-      });
+      tenants = data.tenants;
+      renderBots();
     });
   }
+
+  function visibleBots() {
+    var q = searchable(document.getElementById("botSearch").value.trim());
+    var vertical = document.getElementById("botVerticalFilter").value;
+    return tenants.filter(function (t) {
+      return (botFilter === "all" || botStatus(t.open_handoffs, t.channel_count) === botFilter) &&
+        (!vertical || t.vertical_id === vertical) &&
+        (!q || searchable(t.name + " " + t.id + " " + verticalName(t.vertical_id)).indexOf(q) !== -1);
+    });
+  }
+
+  function renderBots() {
+    document.getElementById("botsCountBadge").textContent = plural(tenants.length, "bot", "bots");
+
+    var counts = { all: tenants.length, online: 0, attention: 0, offline: 0 };
+    tenants.forEach(function (t) { counts[botStatus(t.open_handoffs, t.channel_count)] += 1; });
+    var segments = document.getElementById("botSegments");
+    segments.replaceChildren.apply(segments, ["all", "online", "attention", "offline"].map(function (key) {
+      var btn = el("button", "", key === "all" ? "Todos" : BOT_STATES[key].filter);
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", String(botFilter === key));
+      btn.appendChild(el("span", "n", String(counts[key])));
+      btn.addEventListener("click", function () {
+        botFilter = key;
+        renderBots();
+        segments.querySelector("[aria-pressed=true]").focus();
+      });
+      return btn;
+    }));
+
+    var select = document.getElementById("botVerticalFilter");
+    var chosen = select.value;
+    var used = Array.from(new Set(tenants.map(function (t) { return t.vertical_id; })));
+    select.replaceChildren(new Option("Todos los giros", ""));
+    used.forEach(function (id) { select.add(new Option(verticalName(id), id)); });
+    select.value = used.indexOf(chosen) === -1 ? "" : chosen;
+
+    var bots = visibleBots();
+    var grid = document.getElementById("botGrid");
+    grid.replaceChildren.apply(grid, bots.map(botCard));
+    var empty = document.getElementById("tenantsEmpty");
+    empty.style.display = bots.length ? "none" : "block";
+    empty.textContent = tenants.length ? "Ningún bot coincide con la búsqueda." : "Todavía no tienes bots. Crea el primero aquí abajo.";
+  }
+
+  function botCard(t) {
+    var card = el("article", "bot-card");
+    var header = el("div", "bot-card-header");
+    var icon = el("div", "bot-icon");
+    icon.innerHTML = VERTICAL_ICONS[t.vertical_id] || BOT_ICON_SVG;
+    header.append(icon, el("span", "bot-badge", verticalName(t.vertical_id)));
+
+    var names = el("div");
+    names.append(el("div", "bot-name", t.name), el("div", "bot-endpoint mono", t.id));
+
+    var meta = [plural(t.channel_count, "canal", "canales")];
+    if (t.open_handoffs) meta.push(plural(t.open_handoffs, "chat espera a una persona", "chats esperan a una persona"));
+
+    var footer = el("div", "bot-card-footer");
+    var link = el("button", "bot-card-link", "Ver detalle ");
+    link.type = "button";
+    link.setAttribute("aria-label", "Ver detalle de " + t.name);
+    link.insertAdjacentHTML("beforeend", ARROW_SVG);
+    link.addEventListener("click", function () { openTenantDetail(t.id); });
+    footer.append(stateBadge(botStatus(t.open_handoffs, t.channel_count)), link);
+
+    card.append(header, names, el("div", "bot-meta", meta.join(" · ")), footer);
+    return card;
+  }
+
+  function showBotsList() {
+    document.getElementById("tenantDetail").style.display = "none";
+    document.getElementById("botsListView").style.display = "block";
+    document.getElementById("botsTopbar").style.display = "";
+    currentDetailTenantId = null;
+  }
+
+  var botSearch = document.getElementById("botSearch");
+  botSearch.addEventListener("input", renderBots);
+  botSearch.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    var first = visibleBots()[0];
+    if (first) openTenantDetail(first.id);
+  });
+  document.getElementById("botVerticalFilter").addEventListener("change", renderBots);
+  if (!/Mac|iPhone|iPad/.test(navigator.platform)) document.getElementById("searchKey").textContent = "Ctrl K";
+  document.addEventListener("keydown", function (e) {
+    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k") return;
+    if (document.getElementById("app").style.display === "none" || document.getElementById("consolePreviewOverlay").style.display === "flex") return;
+    e.preventDefault();
+    document.querySelector(".nav-item[data-tab=bots]").click();
+    botSearch.focus();
+    botSearch.select();
+  });
+  document.getElementById("newBotBtn").addEventListener("click", function () {
+    document.getElementById("tenantCreateSection").scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("tenantId").focus({ preventScroll: true });
+  });
 
   // Agencia (onboarding de clientes, 12 giros): íconos genéricos propios
   // (no marcas — a diferencia de Conectores, aquí no hay un "producto real"
@@ -1022,6 +1122,18 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     loadVerticals();
   });
 
+  function connectorCard(iconSvg, name, selected, extra) {
+    var card = el("button", "connector-card" + (selected ? " selected" : ""));
+    card.type = "button";
+    card.setAttribute("aria-pressed", String(selected));
+    var icon = el("span", "connector-icon");
+    icon.innerHTML = iconSvg;
+    var text = el("span", "connector-text");
+    text.append(el("span", "connector-name", name), extra);
+    card.append(icon, text);
+    return card;
+  }
+
   function renderVerticalGrid(verticals) {
     document.getElementById("verticalToggle").textContent = showAllVerticals ? "Ver solo mis giros principales" : "Ver otros giros";
     var grid = document.getElementById("verticalGrid");
@@ -1031,20 +1143,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       VERTICAL_KB_SCHEMAS[v.verticalId] = v.kbSchema || [];
       VERTICAL_TOOLS[v.verticalId] = v.toolsEnabled || [];
       if (!v.focus && !showAllVerticals) return;
-      var card = document.createElement("div");
-      card.className = "connector-card" + (v.verticalId === selectedVerticalId ? " selected" : "");
-      var icon = document.createElement("div");
-      icon.className = "connector-icon";
-      icon.innerHTML = VERTICAL_ICONS[v.verticalId] || VERTICAL_ICONS.sandbox;
-      var name = document.createElement("div");
-      name.className = "connector-name";
-      name.textContent = v.displayName;
-      var blurb = document.createElement("div");
-      blurb.className = "connector-status";
-      blurb.textContent = VERTICAL_BLURBS[v.verticalId] || "";
-      card.appendChild(icon);
-      card.appendChild(name);
-      card.appendChild(blurb);
+      var card = connectorCard(VERTICAL_ICONS[v.verticalId] || VERTICAL_ICONS.sandbox, v.displayName, v.verticalId === selectedVerticalId, el("span", "connector-status", VERTICAL_BLURBS[v.verticalId] || ""));
       card.addEventListener("click", function () {
         selectedVerticalId = v.verticalId;
         renderVerticalGrid(verticals);
@@ -1060,6 +1159,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       if (!selectedVerticalId && data.verticals.some(function (v) { return v.verticalId !== "sandbox"; })) {
         selectedVerticalId = data.verticals.filter(function (v) { return v.verticalId !== "sandbox"; })[0].verticalId;
       }
+      data.verticals.forEach(function (v) { VERTICAL_NAMES[v.verticalId] = v.displayName.split(/ [/(]/)[0]; });
+      renderBots();
       renderVerticalGrid(data.verticals);
       updateVerticalKbHint();
       updateOnboardingExtras();
@@ -1368,7 +1469,6 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   // pestaña de /console se perdería silenciosamente.
   var consolePreviewPrevToken = null;
   var consolePreviewPrevTenant = null;
-  var DETAIL_STATUS_LABELS = { ok: "OK", necesita_atencion: "Necesita atención" };
   var DAY_ROWS = [["mon", "Lunes"], ["tue", "Martes"], ["wed", "Miércoles"], ["thu", "Jueves"], ["fri", "Viernes"], ["sat", "Sábado"], ["sun", "Domingo"]];
 
   function renderBusinessHours(businessHours) {
@@ -1434,21 +1534,13 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     currentDetailTenantId = tenantId;
     return api("/tenants/" + tenantId).then(function (data) {
       var t = data.tenant;
-      document.getElementById("detailTitle").textContent = t.name + " · " + t.id;
+      document.getElementById("detailTitle").textContent = t.name;
+      document.getElementById("detailCrumb").textContent = t.id;
+      document.getElementById("detailVertical").textContent = verticalName(t.vertical_id);
+      document.getElementById("detailState").replaceChildren(stateBadge(botStatus(t.metrics.status === "necesita_atencion" ? 1 : 0, t.channels.length)));
 
       var metricsEl = document.getElementById("detailMetrics");
       metricsEl.innerHTML = "";
-      var statusValue = document.createElement("div");
-      statusValue.className = "value status-" + t.metrics.status;
-      statusValue.textContent = DETAIL_STATUS_LABELS[t.metrics.status] || t.metrics.status;
-      var statusTile = document.createElement("div");
-      statusTile.className = "metric";
-      statusTile.appendChild(statusValue);
-      var statusLabel = document.createElement("div");
-      statusLabel.className = "label";
-      statusLabel.textContent = "Estado";
-      statusTile.appendChild(statusLabel);
-      metricsEl.appendChild(statusTile);
       metricsEl.appendChild(metricTile(t.metrics.messagesIn, "Mensajes entrantes"));
       metricsEl.appendChild(metricTile(t.metrics.messagesOut, "Mensajes salientes"));
       metricsEl.appendChild(metricTile(t.metrics.conversations, "Conversaciones"));
@@ -1554,11 +1646,13 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       document.getElementById("settingsError").className = "";
 
       document.getElementById("botsListView").style.display = "none";
+      document.getElementById("botsTopbar").style.display = "none";
       document.getElementById("tenantDetail").style.display = "block";
       window.scrollTo(0, 0);
       loadCalendarStatus(tenantId);
       loadFlow(tenantId);
       selectedChannel = "telegram";
+      connectedChannels = t.channels.map(function (ch) { return ch.channel; });
       renderConnectorGrid();
       renderChannelFields();
       document.getElementById("channelError").textContent = "";
@@ -1576,11 +1670,15 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   }
 
   var TOOL_LABELS = {
-    searchKb: "searchKb",
-    handoffHuman: "handoffHuman",
-    checkAvailability: "checkAvailability",
-    bookAppointment: "bookAppointment",
-    recordAppointmentFeedback: "recordAppointmentFeedback",
+    handoffHuman: "Pasar a una persona",
+    checkAvailability: "Ver horarios",
+    bookAppointment: "Agendar cita",
+    recordAppointmentFeedback: "Seguimiento de cita",
+    searchCatalog: "Buscar en catálogo",
+    checkTournamentStatus: "Estado del torneo",
+    registerForTournament: "Inscribir al torneo",
+    cancelTournamentRegistration: "Cancelar inscripción",
+    confirmAttendance: "Confirmar asistencia",
   };
 
   // Un ícono por tipo de nodo (mismo estilo de línea que el resto del
@@ -1588,6 +1686,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   // glifos genéricos (avión de papel, chip, base de datos, libro, lupa,
   // persona, calendario, estrella) para cada concepto real de Radamantis.
   var FLOW_ICONS = {
+    herramienta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8 6.2 21l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>',
     canal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>',
     agente: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
     respuesta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 4V5z"/></svg>',
@@ -1612,7 +1711,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     titleEl.className = "flow-node-title";
     var iconWrap = document.createElement("span");
     iconWrap.className = "flow-node-icon";
-    iconWrap.innerHTML = FLOW_ICONS[iconKey] || "";
+    iconWrap.innerHTML = FLOW_ICONS[iconKey] || FLOW_ICONS.herramienta;
     titleEl.appendChild(iconWrap);
     var titleText = document.createElement("span");
     titleText.textContent = title;
@@ -1637,31 +1736,35 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   // getBoundingClientRect en vez de coordenadas fijas, así se acomoda
   // solo sin importar cuántas tools tenga habilitadas cada tenant.
   function drawFlowConnectors(canvasEl, svgEl, connections) {
-    var canvasRect = canvasEl.getBoundingClientRect();
+    var origin = canvasEl.getBoundingClientRect();
     svgEl.setAttribute("width", canvasEl.scrollWidth);
     svgEl.setAttribute("height", canvasEl.scrollHeight);
-    svgEl.innerHTML = "";
+    svgEl.innerHTML = "<defs>" + ["solid", "dashed"].map(function (style) {
+      return "<marker id='flowArrow-" + style + "' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='9' markerHeight='9' markerUnits='userSpaceOnUse' orient='auto'><path class='flow-arrow-" + style + "' d='M0 0L10 5L0 10z'/></marker>";
+    }).join("") + "</defs>";
+    // Las salidas verticales se reparten a lo ancho del nodo de origen para
+    // que las curvas no nazcan todas del mismo punto.
+    var vertical = connections.filter(function (c) { return c.direction === "vertical"; });
     connections.forEach(function (conn) {
-      var fromRect = conn.from.getBoundingClientRect();
-      var toRect = conn.to.getBoundingClientRect();
+      var from = conn.from.getBoundingClientRect();
+      var to = conn.to.getBoundingClientRect();
       var x1, y1, x2, y2, d;
       if (conn.direction === "horizontal") {
-        x1 = fromRect.right - canvasRect.left;
-        y1 = fromRect.top - canvasRect.top + fromRect.height / 2;
-        x2 = toRect.left - canvasRect.left;
-        y2 = toRect.top - canvasRect.top + toRect.height / 2;
-        d = "M " + x1 + " " + y1 + " L " + x2 + " " + y2;
+        x1 = from.right - origin.left; y1 = from.top - origin.top + from.height / 2;
+        x2 = to.left - origin.left - 3; y2 = to.top - origin.top + to.height / 2;
+        var midX = (x1 + x2) / 2;
+        d = "M" + x1 + " " + y1 + " C" + midX + " " + y1 + " " + midX + " " + y2 + " " + x2 + " " + y2;
       } else {
-        x1 = fromRect.left - canvasRect.left + fromRect.width / 2;
-        y1 = fromRect.bottom - canvasRect.top;
-        x2 = toRect.left - canvasRect.left + toRect.width / 2;
-        y2 = toRect.top - canvasRect.top;
+        var share = (vertical.indexOf(conn) + 1) / (vertical.length + 1);
+        x1 = from.left - origin.left + from.width * share; y1 = from.bottom - origin.top;
+        x2 = to.left - origin.left + to.width / 2; y2 = to.top - origin.top - 3;
         var midY = (y1 + y2) / 2;
-        d = "M " + x1 + " " + y1 + " C " + x1 + " " + midY + ", " + x2 + " " + midY + ", " + x2 + " " + y2;
+        d = "M" + x1 + " " + y1 + " C" + x1 + " " + midY + " " + x2 + " " + midY + " " + x2 + " " + y2;
       }
       var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("d", d);
-      path.setAttribute("class", "flow-line " + (conn.style === "dashed" ? "flow-line-dashed" : "flow-line-solid"));
+      path.setAttribute("class", "flow-line flow-line-" + conn.style);
+      path.setAttribute("marker-end", "url(#flowArrow-" + conn.style + ")");
       svgEl.appendChild(path);
     });
   }
@@ -1712,10 +1815,13 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         var off = isCalendarTool && !f.calendarConnected;
         var detail = [(f.toolCallCounts30d[toolName] || 0) + " llamadas/30d"];
         if (off) detail.push("calendario no conectado");
-        resourceNodes.push(flowNode(toolName, TOOL_LABELS[toolName] || toolName, detail, { off: off, status: off ? "error" : "ok" }));
+        var toolNode = flowNode(toolName, TOOL_LABELS[toolName] || toolName, detail, { off: off, status: off ? "error" : "ok" });
+        toolNode.title = toolName;
+        resourceNodes.push(toolNode);
       });
 
       resourceNodes.forEach(function (n) { resourceRow.appendChild(n); });
+      canvas.style.minWidth = Math.max(780, resourceNodes.length * 168 + 30) + "px";
 
       // Layout ya resuelto por flexbox — ahora sí se puede medir para trazar
       // las líneas reales entre los nodos.
@@ -1725,6 +1831,10 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       ];
       resourceNodes.forEach(function (n) { connections.push({ from: agenteNode, to: n, direction: "vertical", style: "dashed" }); });
       drawFlowConnectors(canvas, svg, connections);
+      // Con muchas herramientas el lienzo es más ancho que la pantalla: el
+      // Agente queda al centro.
+      var scroller = document.getElementById("flowScroll");
+      scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2;
     }).catch(function (err) {
       mainRow.innerHTML = "";
       var errEl = document.createElement("p");
@@ -1775,9 +1885,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   }
 
   document.getElementById("closeDetailBtn").addEventListener("click", function () {
-    document.getElementById("tenantDetail").style.display = "none";
-    document.getElementById("botsListView").style.display = "block";
-    currentDetailTenantId = null;
+    showBotsList();
   });
 
   // Agencia ("Borrar cliente"): irreversible — exige teclear el id EXACTO
@@ -1804,9 +1912,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     }
     api("/tenants/" + currentDetailTenantId, { method: "DELETE", body: JSON.stringify({ confirmId: typed }) })
       .then(function () {
-        document.getElementById("tenantDetail").style.display = "none";
-        document.getElementById("botsListView").style.display = "block";
-        currentDetailTenantId = null;
+        showBotsList();
         loadTenants();
       })
       .catch(function (err) { errEl.textContent = err.message; });
@@ -2200,34 +2306,20 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
   var CHANNEL_ORDER = ["telegram", "web", "facebook", "instagram", "whatsapp"];
   var selectedChannel = "telegram";
+  var connectedChannels = []; // del bot abierto
 
   function renderConnectorGrid() {
     var grid = document.getElementById("connectorGrid");
     grid.innerHTML = "";
     CHANNEL_ORDER.forEach(function (channel) {
       var cfg = CHANNEL_CONFIG[channel];
-      var card = document.createElement("div");
-      card.className = "connector-card" + (channel === selectedChannel ? " selected" : "") + (cfg.comingSoon ? " disabled" : "");
-      var icon = document.createElement("div");
-      icon.className = "connector-icon";
-      icon.innerHTML = CHANNEL_ICONS[channel];
-      var name = document.createElement("div");
-      name.className = "connector-name";
-      name.textContent = cfg.name;
-      card.appendChild(icon);
-      card.appendChild(name);
-      if (cfg.comingSoon) {
-        var status = document.createElement("div");
-        status.className = "connector-status";
-        status.textContent = "Próximamente";
-        card.appendChild(status);
-      } else {
-        card.addEventListener("click", function () {
-          selectedChannel = channel;
-          renderConnectorGrid();
-          renderChannelFields();
-        });
-      }
+      var connected = connectedChannels.indexOf(channel) !== -1;
+      var card = connectorCard(CHANNEL_ICONS[channel], cfg.name, channel === selectedChannel, connected ? el("span", "state ok", "Activo") : el("span", "connector-status", "Sin conectar"));
+      card.addEventListener("click", function () {
+        selectedChannel = channel;
+        renderConnectorGrid();
+        renderChannelFields();
+      });
       grid.appendChild(card);
     });
   }

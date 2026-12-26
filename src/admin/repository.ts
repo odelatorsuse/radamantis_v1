@@ -294,6 +294,7 @@ const TENANT_SCOPED_TABLES = [
   "wa_templates",
   "pending_connections",
   "contacts",
+  "chat_media",
 ];
 
 export async function deleteTenant(db: D1Database, vectorize: VectorizeIndex, tenantId: string): Promise<void> {

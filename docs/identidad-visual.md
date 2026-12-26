@@ -28,6 +28,23 @@ Revisada en Etapa 8.5 (2026-08-28): la opción C (azul + teal) se sintió poco "
 | E — Deep Space Blue | `#070B14` | `#0F1524` | `#4C8DFF` | `#14C38E` | `#EAF0FA` | `#1B2540` | `#FFB454` | descartada, Oscar prefirió F |
 | **F — Slate/Indigo (ELEGIDA, Etapa 8.5)** | `#0B1120` | `#131B2E` | `#5B8DEF` | `#22C55E` | `#E7ECF3` | `#1F2A44` | `#F5A623` | — |
 
+## Sistema visual vigente de `/admin` y `/console` (2026-12-25)
+
+Sustituye a la opción F. Definido por Oscar en su handover de diseño. Los tokens comunes viven en `public/ui/theme.css`.
+
+| Uso | Valor |
+|---|---|
+| Fondo (degradado) | `#080B11` a `#0C101A` |
+| Acción principal y selección | `#2563EB` |
+| Acento, enlaces y flujo | `#00F2FE` |
+| En línea | `#10B981` |
+| Pausada, necesita atención | `#FBBF24` |
+| Tipografía | Inter; Fira Code solo para ids y tokens |
+
+- Todo estado usa la cápsula `.state` (`ok`, `warn`, `bad`, con `alert` para el triángulo). El verde y el ámbar nunca son decorativos.
+- Un bot sin canal se muestra como «Sin canal», no «EN LÍNEA».
+- En `/console` el color de «Mi marca» reemplaza al cian y al azul de los botones. El tema claro redefine los mismos tokens en `public/crm/crm.css`.
+
 ## Naming
 - Nombre interno del proyecto: **Radamantis**.
 - Nombre comercial: pendiente de definir — no usar "Radamanthys" ni ningún otro nombre en código/dashboard todavía.

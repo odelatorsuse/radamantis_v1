@@ -210,6 +210,8 @@
     if ($("inboxItems")) paintInboxList();
   }
 
+  const botState = (paused) => h("span", { class: `state ${paused ? "warn" : "ok"}` }, paused ? "Pausada" : "EN LÍNEA");
+
   function paintInboxList() {
     const q = inboxQuery.trim().toLowerCase();
     const list = conversations.filter(
@@ -221,9 +223,9 @@
             h(
               "button",
               { class: `c-conv${sameChat(c, chat) ? " on" : ""}`, onClick: () => ((chat = { channel: c.channel, chatId: c.chatId }), (threadSignature = ""), paintInboxList(), loadThread().catch(fail)) },
-              h("span", { class: "l1" }, h("span", { class: "c-ellipsis" }, contactName(c)), h("time", {}, ago(c.lastMessageAt))),
+              h("span", { class: "l1" }, h("span", { class: "c-ellipsis" }, contactName(c)), h("time", { title: dateTime(c.lastMessageAt) }, ago(c.lastMessageAt))),
               h("span", { class: "l2" }, h("span", { class: "c-ellipsis" }, c.lastMessage), c.unanswered && h("span", { class: "c-dot", title: "Sin responder" })),
-              h("span", { class: "l2" }, channelName(c.channel), c.paused && h("span", { class: "c-chip warn" }, "La atiendes tú")),
+              h("span", { class: "l2" }, channelName(c.channel), botState(c.paused)),
             ),
           )
         : [h("p", { class: "empty", style: "padding:20px" }, conversations.length ? "Nada con ese filtro." : "Aquí aparecerán las conversaciones de todos tus canales.")]),
@@ -233,7 +235,7 @@
   async function loadInbox() {
     const root = $("crm-bandeja");
     if (!$("inboxItems")) {
-      const filters = [["todas", "Todas"], ["pendientes", "Sin responder"], ["mias", "Las atiendo yo"]];
+      const filters = [["todas", "Todas"], ["pendientes", "Sin responder"], ["mias", "Pausadas"]];
       const seg = h("div", { class: "c-seg" });
       const paintSeg = () =>
         fill(seg, ...filters.map(([id, label]) => h("button", { class: inboxFilter === id ? "on" : "", "aria-pressed": String(inboxFilter === id), onClick: () => ((inboxFilter = id), paintSeg(), paintInboxList()) }, label)));
@@ -242,7 +244,7 @@
         h(
           "div",
           { class: "c-inbox", id: "inbox" },
-          h("div", { class: "c-inbox-list" }, h("div", { class: "c-inbox-tools" }, h("input", { type: "search", placeholder: "Buscar", "aria-label": "Buscar conversación", onInput: (e) => ((inboxQuery = e.target.value), paintInboxList()) }), seg), h("div", { class: "items", id: "inboxItems" })),
+          h("div", { class: "c-inbox-list" }, h("div", { class: "c-inbox-tools" }, h("input", { type: "search", placeholder: "Buscar nombre o mensaje", "aria-label": "Buscar conversación", onInput: (e) => ((inboxQuery = e.target.value), paintInboxList()) }), seg), h("div", { class: "items", id: "inboxItems" })),
           h("div", { class: "c-thread", id: "inboxThread" }, h("p", { class: "empty", style: "margin:auto" }, "Elige una conversación.")),
           h("div", { class: "c-side", id: "inboxSide" }),
         ),
@@ -255,6 +257,63 @@
   }
 
   const SENDERS = { human: "Tú", flow: "Automatización", broadcast: "Difusión", reminder: "Recordatorio" };
+
+  const nearEnd = (list) => list.scrollHeight - list.scrollTop - list.clientHeight < 700;
+
+  // Se guarda fuera del hilo: el refresco automático lo vuelve a pintar.
+  let attachment = null; // { chat, name, dataUri }
+
+  // Busca el nodo cada vez: el hilo pudo repintarse mientras se leía la foto.
+  function paintAttachment() {
+    fill($("inboxAttach"), attachment && [
+      h("img", { src: attachment.dataUri, alt: "" }),
+      h("span", { class: "c-grow c-ellipsis" }, attachment.name),
+      h("button", { type: "button", class: "c-x", "aria-label": "Quitar imagen", onClick: () => ((attachment = null), paintAttachment()) }, "×"),
+    ]);
+  }
+
+  // Una foto de celular pesa varios MB; a 1280 px alcanza para un chat.
+  async function readImage(file) {
+    const bitmap = await createImageBitmap(file).catch(() => {
+      throw new Error("Ese archivo no es una imagen que se pueda enviar");
+    });
+    const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+    const canvas = h("canvas", { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // JPEG no tiene transparencia.
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.8);
+  }
+
+  const EMOJIS = "😀 😊 😂 😍 🤗 🙏 👍 👏 🙌 💪 👌 👋 ❤️ 💙 🎉 ✨ ⭐ 🔥 ✅ 📍 📅 ⏰ 📞 💬 💳 🎁 🐶 🐱 🐾 🩺 💊 🦷 🍎 🥗 🎾 🏆".split(" ");
+
+  // <details> da apertura, teclado y foco sin código propio.
+  function emojiPicker(box) {
+    const picker = h("details", { class: "c-emoji", onKeydown: (e) => e.key === "Escape" && ((picker.open = false), box.focus()) },
+      h("summary", { class: "c-tool", title: "Emojis", "aria-label": "Emojis" }, icon("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01")),
+      h("div", {}, EMOJIS.map((e) => h("button", { type: "button", onClick: () => (box.setRangeText(e, box.selectionStart, box.selectionEnd, "end"), (picker.open = false), box.focus()) }, e))));
+    return picker;
+  }
+
+  function attachButton(current) {
+    const input = h("input", { type: "file", accept: "image/*", hidden: true, onChange: action(async () => {
+      const file = input.files[0];
+      input.value = "";
+      if (!file) return;
+      const dataUri = await readImage(file);
+      if (!sameChat(current, chat)) return;
+      attachment = { chat: current, name: file.name, dataUri };
+      paintAttachment();
+    }) });
+    return [input, h("button", { type: "button", class: "c-tool", title: "Adjuntar imagen", "aria-label": "Adjuntar imagen", onClick: () => input.click() }, icon("M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"))];
+  }
+
+  function icon(path) {
+    const holder = h("span", { class: "c-icon", "aria-hidden": "true" });
+    holder.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+    return holder;
+  }
 
   async function loadThread(background) {
     const current = chat;
@@ -274,16 +333,36 @@
       const d = fmt(m.createdAt, { weekday: "long", day: "numeric", month: "long" });
       if (d !== day) list.append(h("div", { class: "c-day" }, (day = d)));
       const time = fmt(m.createdAt, { hour: "2-digit", minute: "2-digit" });
-      list.append(h("div", { class: `msg ${m.role}` }, m.content, h("div", { class: "meta" }, m.role === "user" ? time : `${SENDERS[m.sentBy] || "Asistente"} · ${time}`)));
+      const sender = m.role === "user" ? "Usuario" : SENDERS[m.sentBy] || "Bot";
+      list.append(
+        h("div", { class: `msg ${m.role}${m.sentBy === "human" ? " human" : ""}` },
+          h("div", { class: "who" }, h("strong", {}, sender), h("time", {}, time)),
+          m.imageId ? h("a", { href: `/media/${m.imageId}`, target: "_blank", rel: "noopener" }, h("img", { src: `/media/${m.imageId}`, alt: "Imagen enviada", onLoad: () => nearEnd(list) && (list.scrollTop = list.scrollHeight) })) : m.content),
+      );
     }
 
     const box = h("textarea", { id: "inboxDraft", rows: "2", placeholder: `Escribe tu respuesta. Sale por ${channelName(current.channel)}.`, "aria-label": "Tu respuesta" });
     box.value = draft;
+    if (!sameChat(attachment?.chat, current)) attachment = null;
+    const preview = h("div", { class: "c-attach", id: "inboxAttach" });
+
+    let sending = false; // Enter no pasa por el botón, que es lo que action() bloquea.
     const submit = action(async () => {
       const text = box.value.trim();
-      if (!text) return;
-      await send("POST", chatPath(current, "send"), { text });
-      box.value = "";
+      if (sending || (!text && !attachment)) return;
+      sending = true;
+      try {
+        if (attachment) {
+          await send("POST", chatPath(current, "send"), { image: attachment.dataUri });
+          attachment = null;
+          if (sameChat(current, chat)) paintAttachment();
+        }
+        if (text) await send("POST", chatPath(current, "send"), { text });
+        box.value = "";
+      } finally {
+        sending = false;
+      }
+      if (!sameChat(current, chat)) return loadConversations();
       threadSignature = "";
       await Promise.all([loadThread(), loadConversations()]);
     });
@@ -305,12 +384,12 @@
         "div",
         { class: "c-thread-head" },
         h("button", { class: "c-link c-back", onClick: () => ((chat = null), $("inbox").classList.remove("open")) }, "← Volver"),
-        h("div", { class: "c-grow" }, data.contactId ? h("button", { class: "c-link", onClick: () => openContact(data.contactId) }, contactName(conv)) : h("strong", {}, contactName(conv)), h("div", { class: "c-muted" }, data.paused ? "La atiendes tú; el asistente está en pausa" : "Contesta el asistente")),
-        button(data.paused ? "Reactivar asistente" : "Tomar la conversación", toggle, `${data.paused ? "btn-primary" : "btn-secondary"} c-small`),
+        h("div", { class: "c-grow" }, data.contactId ? h("button", { class: "c-link", onClick: () => openContact(data.contactId) }, contactName(conv)) : h("strong", {}, contactName(conv)), h("div", { class: "c-row c-muted", style: "gap:8px;margin-top:3px" }, channelName(current.channel), botState(data.paused))),
+        button(data.paused ? "Reactivar bot" : "Pausar bot", toggle, `${data.paused ? "btn-primary" : "btn-secondary"} c-small`),
       ),
       list,
       data.windowOpen
-        ? h("div", { class: "c-composer" }, box, h("div", { class: "c-row", style: "justify-content:space-between" }, h("span", { class: "c-muted" }, "Al enviar, el asistente se pausa en este chat."), h("button", { type: "button", class: "btn-primary c-small", onClick: submit }, "Enviar")))
+        ? h("div", { class: "c-composer" }, preview, box, h("div", { class: "c-row nowrap" }, data.canSendImages && attachButton(current), emojiPicker(box), h("span", { class: "c-muted c-grow" }, data.paused ? "El bot está en pausa en este chat." : "Al enviar, el bot se pausa en este chat."), h("button", { type: "button", class: "btn-primary c-small", onClick: submit }, "Enviar")))
         : h(
             "div",
             { class: "c-composer" },
@@ -318,6 +397,7 @@
             current.channel === "whatsapp" && data.contactId && h("div", {}, button("Enviar plantilla", () => openTemplateSend(data.contactId), "btn-primary c-small")),
           ),
     );
+    if (data.windowOpen) paintAttachment();
     list.scrollTop = list.scrollHeight;
     if (hadFocus) box.focus();
     if (!background) await paintSide(data.contactId);

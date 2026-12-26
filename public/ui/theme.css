@@ -1,0 +1,59 @@
+/* Sistema visual compartido por /admin y /console: superficies, bordes,
+   texto, estados y breadcrumbs. Cada página define solo su --primary,
+   --accent y --cta. El tema claro de /console vive en crm/crm.css. */
+:root {
+  color-scheme: dark;
+  --bg: #080B11;
+  --bg-2: #0C101A;
+  --solid: #111726;
+  --glass: rgba(148, 170, 215, .05);
+  --panel: var(--glass);
+  --surface-alt: rgba(148, 170, 215, .09);
+  --border: rgba(148, 170, 215, .16);
+  --bg-sidebar: rgba(8, 11, 17, .72);
+  --text: #EDF2FC;
+  --text-muted: #97A3BD;
+  --cyan: #00F2FE;
+  --blue: #2563EB;
+  --cta: var(--blue);
+  --primary-2: color-mix(in srgb, var(--primary) 55%, white);
+  --primary-deep: color-mix(in srgb, var(--primary) 42%, black);
+  --primary-soft: color-mix(in srgb, var(--primary) 14%, transparent);
+  --accent-deep: color-mix(in srgb, var(--accent) 42%, black);
+  --ok: #10B981;
+  --ok-bg: rgba(16, 185, 129, .14);
+  --warn: #FBBF24;
+  --warn-bg: rgba(251, 191, 36, .13);
+  --danger: #FF6482;
+  --danger-bg: rgba(255, 100, 130, .14);
+  --danger-deep: #B4233F;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, .4);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, .55);
+  --font: "Inter", -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+}
+html { background: linear-gradient(180deg, var(--bg), var(--bg-2)) fixed var(--bg-2); }
+body { background: none; font-family: var(--font); }
+h1, h2, h3 { font-family: var(--font); letter-spacing: -.015em; }
+#bgCanvas { opacity: .3; }
+
+/* Estado: la misma cápsula en todas las vistas. .badge y .c-chip son los
+   nombres que ya usaba la consola. */
+.state, .badge, .c-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border);
+  background: var(--surface-alt); color: var(--text-muted); font-size: .72rem; font-weight: 600; line-height: 1.5; white-space: nowrap;
+}
+.state::before, .badge::before, .c-chip.ok::before, .c-chip.bad::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.state.ok, .badge.active, .c-chip.ok { color: var(--ok); background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.state.warn, .c-chip.warn { color: var(--warn); background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.state.bad, .badge.paused, .c-chip.bad { color: var(--danger); background: var(--danger-bg); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+.state.alert::before { content: "\26A0\FE0E"; width: auto; height: auto; background: none; font-size: .85rem; line-height: 1; }
+
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; font-size: .78rem; color: var(--text-muted); margin-bottom: 8px; }
+.crumbs > * + *::before { content: "/"; opacity: .5; margin: 0 8px; }
+.crumbs button, .crumbs button:hover { all: unset; cursor: pointer; }
+.crumbs button:hover { color: var(--text); }
+.crumbs button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.crumbs [aria-current] { color: var(--text); font-weight: 500; }

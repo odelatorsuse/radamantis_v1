@@ -613,6 +613,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
 </div>
 
 <script src="/crm/crm.js"></script>
+<script src="/crm/wa-signup.js"></script>
 <script src="/crm/channels.js"></script>
 <script src="/crm/flows.js"></script>
 <script>

@@ -15,6 +15,7 @@ Mercado objetivo: veterinarias, consultorios y clínicas, pediatría, nutrición
 | Avisos de Meta | `src/metaWebhook.ts` | Mensajes, voz e imagen, acuses, bajas, plantillas y estado de la cuenta. Cada mensaje se procesa una vez (`webhook_events`). |
 | Plantillas | `src/crm/templates.ts` | Traduce las `{{variables}}` del CRM al formato de Meta, valida antes de mandar y sincroniza el estado. |
 | Kits por giro | `src/crm/kits.ts` | Etapas, datos y plantillas de arranque. Un giro nuevo es una entrada más. |
+| Enlace de conexión | `src/connectLink.ts`, `public/conectar/` | Página pública de un botón para conectar WhatsApp, con token firmado por tenant. |
 | API | `src/crm/routes.ts` | `/api/client/crm/*`; el tenant sale solo de la sesión. |
 | Imágenes de la Bandeja | `src/chatMedia.ts` | El negocio adjunta JPG o PNG; se guardan en D1 y el canal las descarga de `/media/:id`, pública con id imposible de adivinar. El sitio web no recibe imágenes. |
 | Interfaz | `public/crm/*` | Archivos estáticos reales (Workers Assets), no template literals. |
@@ -44,6 +45,14 @@ Sin computadora: en GitHub, Actions, "Publicar en producción", Run workflow (`.
 ## Activar WhatsApp, Instagram y Facebook
 
 Una sola vez, en `/admin`, pestaña Plataforma: ahí están los pasos en Meta y los campos. Hasta que Meta apruebe la app solo conectan cuentas con un rol en ella; mientras, WhatsApp también acepta los datos escritos a mano.
+
+### Que el cliente conecte su WhatsApp
+
+Camino principal: `/admin`, detalle del tenant, Conectores, WhatsApp, "Crear enlace para mi cliente". Da un enlace y un QR que vencen en 7 días (`src/connectLink.ts`). El dueño lo abre en su teléfono (`public/conectar/`), toca un botón y conecta el número que ya usa. El enlace no cambia un WhatsApp que ya funciona. Escribir los identificadores a mano queda como opción avanzada.
+
+- La ventana de Meta es Embedded Signup v5 (`public/crm/wa-signup.js`). El número debe estar en la app WhatsApp Business 2.24.17 o posterior; quien usa WhatsApp normal pasa primero su número a la app Business.
+- El número sigue vivo en el teléfono (`is_on_biz_app`): no se registra de nuevo y se pide la sincronización a Meta (`requestAppSync`), obligatoria en las primeras 24 h. Los contactos y el historial del teléfono no se importan.
+- Meta exige ser Tech Provider: empresa verificada y acceso avanzado aprobado.
 
 Pendiente: Instagram sin Página de Facebook, y los avisos de torneos de pádel, que aún no usan plantilla y en WhatsApp solo llegan dentro de las 24 h.
 

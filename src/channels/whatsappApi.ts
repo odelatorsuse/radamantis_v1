@@ -106,9 +106,11 @@ export interface PhoneNumber {
   quality_rating?: string;
   status?: string;
   platform_type?: string;
+  // El número sigue vivo en la app WhatsApp Business del teléfono.
+  is_on_biz_app?: boolean;
 }
 
-const PHONE_FIELDS = "id,display_phone_number,verified_name,quality_rating,status,platform_type";
+const PHONE_FIELDS = "id,display_phone_number,verified_name,quality_rating,status,platform_type,is_on_biz_app";
 
 export const phoneLabel = (p: PhoneNumber): string | null => [p.verified_name, p.display_phone_number].filter(Boolean).join(" · ") || null;
 
@@ -135,6 +137,18 @@ export async function listAuthorizedWabas(appId: string, appSecret: string, user
 
 export const registerPhoneNumber = (phoneNumberId: string, accessToken: string, pin: string): Promise<unknown> =>
   graph(`/${phoneNumberId}/register`, accessToken, { method: "POST", body: { messaging_product: "whatsapp", pin } });
+
+// Meta exige pedir contactos e historial dentro de las 24 h siguientes a
+// conectar un número que sigue en la app; si no, hay que repetir el registro.
+export async function requestAppSync(phoneNumberId: string, accessToken: string): Promise<void> {
+  for (const sync_type of ["smb_app_state_sync", "history"]) {
+    try {
+      await graph(`/${phoneNumberId}/smb_app_data`, accessToken, { method: "POST", body: { messaging_product: "whatsapp", sync_type } });
+    } catch (err) {
+      console.error(`WhatsApp no aceptó sincronizar ${sync_type}:`, (err as Error).message);
+    }
+  }
+}
 
 export async function subscribeWabaToApp(wabaId: string, accessToken: string): Promise<WebhookRegistrationResult> {
   try {

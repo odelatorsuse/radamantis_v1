@@ -2,7 +2,7 @@ import { getPlatformSettings } from "../platformSettings";
 import { getChannelProvider, listSupportedChannels } from "./registry";
 import { ConnectionError, type ChannelField, type PreparedConnection } from "./provider";
 import { buildWhatsAppExternalId, parseWhatsAppExternalId } from "./whatsapp";
-import { exchangeSignupCode, listAuthorizedWabas, listPhoneNumbers, phoneLabel, registerPhoneNumber } from "./whatsappApi";
+import { exchangeSignupCode, listAuthorizedWabas, listPhoneNumbers, phoneLabel, registerPhoneNumber, requestAppSync } from "./whatsappApi";
 import type { ConnectedPage } from "./metaOauth";
 
 // Alta y baja de canales por el propio negocio. El tenantId viene siempre de
@@ -142,7 +142,8 @@ export async function connectWhatsAppSignup(db: D1Database, tenantId: string, in
   const wabaId = input.wabaId && authorized.includes(input.wabaId) ? input.wabaId : authorized[0];
   if (!wabaId) throw new ConnectionError("No autorizaste ninguna cuenta de WhatsApp. Inténtalo de nuevo y elige tu cuenta");
   const phones = await listPhoneNumbers(wabaId, accessToken);
-  const phone = phones.find((p) => p.id === input.phoneNumberId) ?? phones[0];
+  // Al compartir el número con la app, Meta informa la cuenta pero no siempre el número.
+  const phone = phones.find((p) => p.id === input.phoneNumberId) ?? phones.find((p) => p.is_on_biz_app) ?? phones[0];
   if (!phone) throw new ConnectionError("Tu cuenta de WhatsApp todavía no tiene un número. Agrégalo y vuelve a conectar");
 
   // Primero se guarda: el código de Meta solo sirve una vez y lo que sigue se
@@ -151,7 +152,11 @@ export async function connectWhatsAppSignup(db: D1Database, tenantId: string, in
   const label = phoneLabel(phone);
   await saveConnection(db, tenantId, "whatsapp", { externalId, routeKey: phone.id, label });
   const problem = await subscribe(db, tenantId, "whatsapp", externalId, origin, "");
-  if (input.sharedWithApp || (phone.platform_type === "CLOUD_API" && phone.status === "CONNECTED")) return { label, problem };
+  if (input.sharedWithApp || phone.is_on_biz_app) {
+    await requestAppSync(phone.id, accessToken);
+    return { label, problem };
+  }
+  if (phone.platform_type === "CLOUD_API" && phone.status === "CONNECTED") return { label, problem };
   const registration = await registerWhatsAppNumber(db, tenantId, randomPin());
   return { label, ...registration, problem: registration.problem ?? problem };
 }

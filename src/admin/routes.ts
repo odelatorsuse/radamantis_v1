@@ -14,6 +14,7 @@ import { fetchCloudflareUsageThisMonth } from "../cloudflareAnalytics";
 import { estimateCloudflareCostUsd } from "../cloudflareCosts";
 import { createTenantUser, getTenantUserByEmail, listTenantUsers, setStaffMembers, setTenantUserPassword } from "../client/repository";
 import { createImpersonationToken } from "../client/session";
+import { createConnectLink } from "../connectLink";
 import { hashPassword, verifyPassword } from "../passwords";
 import { runColdLeadSweep } from "../coldLeads";
 import { runAutoResumeSweep } from "../handoffAutoResume";
@@ -676,6 +677,16 @@ adminApp.post("/tenants/:id/console-preview-token", requireAdmin, async (c) => {
   const token = await createImpersonationToken(c.env.CLIENT_SESSION_SECRET, tenantId);
   await logAdminAction(c.env.DB, { tenantId, actor: c.get("actor"), action: "view_client_console" });
   return c.json({ token, tenantId });
+});
+
+// Enlace y QR para que el dueño conecte su propio WhatsApp. ready = false:
+// falta configurar la App de Meta en Plataforma y el enlace aún no serviría.
+adminApp.post("/tenants/:id/connect-link", async (c) => {
+  const tenantId = c.req.param("id");
+  if (!(await getTenantDetail(c.env.DB, tenantId))) return c.json({ error: "Tenant no encontrado" }, 404);
+  const [link, platform] = await Promise.all([createConnectLink(c.env.ADMIN_SESSION_SECRET, tenantId, new URL(c.req.url).origin), getPlatformSettings(c.env.DB)]);
+  await logAdminAction(c.env.DB, { tenantId, actor: c.get("actor"), action: "create_connect_link" });
+  return c.json({ ...link, ready: Boolean(platform.metaAppId && platform.metaAppSecret && platform.metaWhatsappConfigId) });
 });
 
 // Etapa Agencia (Equipo/roles): gestión del equipo interno que usa el

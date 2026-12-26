@@ -632,7 +632,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         <h1 class="page-title">Plataforma</h1>
       </div>
     </div>
-    <p style="font-size:0.85rem;color:var(--text-muted)">Credenciales compartidas por TODOS los tenants — se configuran una sola vez aquí, nunca por cliente. Cada cliente conecta después sus propias cuentas desde su consola, en "Canales", o tú desde el detalle del tenant, en "Conectores".</p>
+    <p style="font-size:0.85rem;color:var(--text-muted)">Credenciales compartidas por TODOS los tenants — se configuran una sola vez aquí, nunca por cliente. Cada cliente conecta después sus propias cuentas desde su consola, en "Canales". Para WhatsApp también puedes mandarle un enlace desde el detalle del tenant, en "Conectores".</p>
 
     <h2 class="section-title">
       <span style="width:16px;height:16px;display:inline-flex;vertical-align:-3px;margin-right:2px"><svg viewBox="0 0 24 24" fill="#1877F2" xmlns="http://www.w3.org/2000/svg"><path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/></svg></span>
@@ -2280,22 +2280,14 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       oauthNote: "Instagram se conecta con el mismo botón de Facebook — tu cuenta debe estar vinculada a una Página. Si ya conectaste Facebook para este tenant y tu Instagram estaba vinculado, ya quedó conectado también.",
       fields: [],
     },
-    // Backlog de Agencia (WhatsApp, "tan fácil como Telegram"): a diferencia
-    // de Facebook/Instagram (un botón OAuth), conectar WhatsApp requiere que
-    // el CLIENTE haga un paso manual en Meta primero (agregar a Oscar como
-    // Partner de su WhatsApp Business Account) — Meta no expone ninguna API
-    // para automatizar eso. El checklist real vive aquí como nota, no en una
-    // app aparte. Una vez hecho ese paso, dar de alta el canal en Radamantis
-    // es tan simple como Telegram: pegar 3 datos y listo.
+    // El dueño conecta su propio número con un enlace; escribir los datos a
+    // mano queda para cuentas que ya comparten su WABA como socio.
     whatsapp: {
       name: "WhatsApp",
+      link: true,
       note:
-        "Antes de llenar esto, el cliente debe agregarte como Partner de su WhatsApp Business Account " +
-        "(Meta Business Suite → Configuración del negocio → Socios → Agregar → dale tu ID de negocio de Meta). " +
-        "Ese paso es 100% manual — Meta no tiene API para automatizarlo. Después, junta estos 3 datos desde " +
-        "el Meta Business Suite del cliente (o tu propia cuenta si ya tienes acceso): el Phone Number ID y el " +
-        "WABA ID (Configuración de WhatsApp → Números de teléfono/API), y TU System User Access Token " +
-        "(el mismo para todos tus clientes, se genera una sola vez en tu Business Manager).",
+        "Solo si el cliente ya te agregó como socio en Meta Business Suite (Configuración del negocio, Socios). " +
+        "El Phone Number ID y el WABA ID están en WhatsApp Manager; el token es el de tu usuario del sistema.",
       fields: [
         { key: "phoneNumberId", label: "Phone Number ID", placeholder: "1234567890", hint: "El id del número de WhatsApp del cliente, no el número telefónico en sí." },
         { key: "wabaId", label: "WABA ID", placeholder: "9876543210", hint: "El id de su WhatsApp Business Account." },
@@ -2355,7 +2347,21 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       return;
     }
 
-    submitBtn.style.display = "";
+    if (cfg.link) {
+      submitBtn.style.display = "none";
+      container.appendChild(connectLinkBox());
+      var manual = el("details");
+      manual.style.flexBasis = "100%";
+      var summary = el("summary", null, "Opción avanzada: escribir los datos de Meta");
+      summary.style.cssText = "cursor:pointer;font-size:0.8rem;color:var(--text-muted);margin-top:6px";
+      var manualFields = el("div");
+      manualFields.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px";
+      manual.append(summary, manualFields);
+      container.appendChild(manual);
+      container = manualFields;
+    } else {
+      submitBtn.style.display = "";
+    }
     if (cfg.note) {
       var noteEl = document.createElement("p");
       noteEl.style.cssText = "font-size:0.8rem;color:var(--text-muted);margin:2px 0 10px;flex-basis:100%";
@@ -2376,6 +2382,71 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       group.appendChild(input);
       container.appendChild(group);
     });
+    if (cfg.link) {
+      var manualSubmit = el("button", "secondary", "Vincular con estos datos");
+      manualSubmit.type = "submit";
+      container.appendChild(manualSubmit);
+    }
+  }
+
+  // Enlace y QR para que el dueño conecte su WhatsApp desde su teléfono.
+  function connectLinkBox() {
+    var box = el("div");
+    box.style.cssText = "flex-basis:100%;display:grid;gap:12px;justify-items:start";
+    var intro = el("p", null, "Mándale un enlace a tu cliente. Lo abre en su teléfono, entra con su Facebook y conecta el número que ya usa, sin darte contraseñas ni datos técnicos.");
+    intro.style.cssText = "font-size:0.85rem;color:var(--text-muted);margin:0;max-width:62ch";
+    var create = el("button", null, "Crear enlace para mi cliente");
+    create.type = "button";
+    var out = el("div");
+    out.style.cssText = "display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;width:100%";
+    create.onclick = function () {
+      var tenantId = currentDetailTenantId;
+      var msgEl = document.getElementById("channelError");
+      msgEl.textContent = "";
+      create.disabled = true;
+      api("/tenants/" + encodeURIComponent(tenantId) + "/connect-link", { method: "POST" })
+        .then(function (link) {
+          if (tenantId === currentDetailTenantId) showConnectLink(out, link);
+        })
+        .catch(function (err) { msgEl.className = "error"; msgEl.textContent = err.message; })
+        .then(function () { create.disabled = false; });
+    };
+    box.append(intro, create, out);
+    return box;
+  }
+
+  function showConnectLink(out, link) {
+    var qr = el("div");
+    qr.style.cssText = "width:190px;background:#fff;border-radius:10px;overflow:hidden;line-height:0";
+    qr.innerHTML = link.qrSvg; // Lo genera nuestro servidor; no lleva texto ajeno.
+    var side = el("div");
+    side.style.cssText = "flex:1;min-width:240px;display:grid;gap:10px;justify-items:start";
+    if (!link.ready) {
+      var warn = el("p", "error", "Este enlace todavía no va a funcionar: falta configurar la app de Meta en la pestaña Plataforma.");
+      warn.style.margin = "0";
+      side.appendChild(warn);
+    }
+    var input = el("input");
+    input.readOnly = true;
+    input.value = link.url;
+    input.setAttribute("aria-label", "Enlace para el cliente");
+    input.style.cssText = "width:100%;font-family:'Fira Code',monospace;font-size:0.78rem";
+    var actions = el("div");
+    actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+    var copy = el("button", "secondary", "Copiar enlace");
+    copy.type = "button";
+    copy.onclick = function () { navigator.clipboard.writeText(link.url).then(function () { copy.textContent = "Copiado"; }); };
+    var share = el("button", null, "Mandar por WhatsApp");
+    share.type = "button";
+    share.onclick = function () {
+      var text = "Conecta tu WhatsApp con tu asistente desde este enlace. Usas tu mismo número y toma unos 5 minutos: " + link.url;
+      window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+    };
+    actions.append(share, copy);
+    var note = el("p", null, "Vence el " + new Date(link.expiresAt).toLocaleDateString("es-MX", { day: "numeric", month: "long" }) + ". Si están juntos, puede escanear el código con la cámara de su teléfono. Mándaselo solo al dueño del número.");
+    note.style.cssText = "font-size:0.8rem;color:var(--text-muted);margin:0";
+    side.append(input, actions, note);
+    out.replaceChildren(qr, side);
   }
 
   renderConnectorGrid();

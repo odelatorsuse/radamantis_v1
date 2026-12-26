@@ -82,7 +82,7 @@ describe("enlace para conectar WhatsApp", () => {
     for (const bad of ["", "x.y", `${token}a`, await createSessionToken(SECRET, tenant, 1), await createOAuthState(SECRET, tenant)]) {
       expect((await open(bad)).status).toBe(401);
     }
-    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 8 * 86_400_000);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31 * 86_400_000);
     expect((await open(token)).status).toBe(401);
     vi.restoreAllMocks();
   });

@@ -11,7 +11,8 @@ import { getTenantSettings } from "./tenants";
 // WhatsApp sin cuenta ni contraseña. El token solo sirve para eso y va en el
 // fragmento de la URL (#), que el navegador nunca manda al servidor.
 
-const LINK_TTL_MS = 7 * 24 * 60 * 60_000;
+// 30 días: quien viene de WhatsApp normal debe usar la app Business una semana antes.
+const LINK_TTL_MS = 30 * 24 * 60 * 60_000;
 const linkSecret = (secret: string) => `${secret}:connect-link`;
 
 export interface ConnectLink {
@@ -29,10 +30,10 @@ export async function createConnectLink(secret: string, tenantId: string, origin
   return { url, expiresAt: new Date(exp).toISOString(), qrSvg: qr.createSvgTag({ scalable: true, margin: 4 }) };
 }
 
-async function tenantFromHeader(secret: string, header: string | undefined): Promise<string | null> {
+async function readLink(secret: string, header: string | undefined): Promise<{ tenantId: string; exp: number } | null> {
   if (!header?.startsWith("Bearer ")) return null;
   try {
-    return (await verifySignedToken<{ tenantId: string; exp: number }>(linkSecret(secret), header.slice(7)))?.tenantId ?? null;
+    return await verifySignedToken<{ tenantId: string; exp: number }>(linkSecret(secret), header.slice(7));
   } catch {
     return null; // base64 inválido
   }
@@ -47,7 +48,7 @@ const connection = (db: D1Database, tenantId: string) =>
   db.prepare("SELECT label, last_error FROM channel_bindings WHERE tenant_id = ? AND channel = 'whatsapp'").bind(tenantId).first<{ label: string | null; last_error: string | null }>();
 
 // Montado en /api/conectar.
-export const connectApp = new Hono<{ Bindings: Env; Variables: { tenantId: string; tenantName: string } }>();
+export const connectApp = new Hono<{ Bindings: Env; Variables: { tenantId: string; tenantName: string; expiresAt: string } }>();
 
 connectApp.onError((err, c) => {
   if (err instanceof ConnectionError || err instanceof GraphError) return c.json({ error: err.message }, 400);
@@ -56,10 +57,11 @@ connectApp.onError((err, c) => {
 });
 
 connectApp.use("*", async (c, next) => {
-  const tenantId = await tenantFromHeader(c.env.ADMIN_SESSION_SECRET, c.req.header("Authorization"));
-  const tenant = tenantId && (await c.env.DB.prepare("SELECT name FROM tenants WHERE id = ?").bind(tenantId).first<{ name: string }>());
-  if (!tenantId || !tenant) return c.json({ error: "Este enlace ya venció. Pide uno nuevo a quien te lo mandó" }, 401);
-  c.set("tenantId", tenantId);
+  const link = await readLink(c.env.ADMIN_SESSION_SECRET, c.req.header("Authorization"));
+  const tenant = link && (await c.env.DB.prepare("SELECT name FROM tenants WHERE id = ?").bind(link.tenantId).first<{ name: string }>());
+  if (!link || !tenant) return c.json({ error: "Este enlace ya venció. Pide uno nuevo a quien te lo mandó" }, 401);
+  c.set("tenantId", link.tenantId);
+  c.set("expiresAt", new Date(link.exp).toISOString());
   c.set("tenantName", tenant.name);
   await next();
 });
@@ -69,6 +71,7 @@ connectApp.get("/", async (c) => {
   const [platform, settings, current] = await Promise.all([getPlatformSettings(c.env.DB), getTenantSettings(c.env.DB, tenantId), connection(c.env.DB, tenantId)]);
   return c.json({
     name: settings.brandName ?? c.get("tenantName"),
+    expiresAt: c.get("expiresAt"),
     connected: current !== null,
     label: current?.label ?? null,
     problem: current?.last_error ?? null,

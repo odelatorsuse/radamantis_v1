@@ -136,7 +136,7 @@ No prometas un canal que no aparezca aquí.
 ```bash
 curl -s -X POST "$RADAMANTIS_BASE_URL/api/admin/tenants/<id>/connect-link" -H "Authorization: Bearer $RADAMANTIS_ADMIN_API_KEY"
 ```
-Devuelve `url` (vence en 7 días), `qrSvg` y `ready`. El dueño abre el
+Devuelve `url` (vence en 30 días), `qrSvg` y `ready`. El dueño abre el
 enlace en su teléfono y conecta el número que ya usa en WhatsApp
 Business. Con `ready: false` falta la App de Meta en `/admin`, pestaña
 Plataforma: no mandes el enlace todavía. Dáselo solo al dueño del número.

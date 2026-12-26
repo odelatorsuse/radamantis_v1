@@ -141,6 +141,25 @@
     finish(await send("POST", "/channels/whatsapp/signup", authorization), close);
   }
 
+  function moveToBusiness(c) {
+    const guide = window.RadWaGuide;
+    modal("Pasa tu número a WhatsApp Business", (close) =>
+      h(
+        "div",
+        { class: "c-stack" },
+        h("p", { class: "c-muted" }, "Es la app oficial y gratuita de WhatsApp para negocios. Conservas tu mismo número y tus chats."),
+        stepList([...guide.steps, "Vuelve aquí y toca Conectar mi número actual."]),
+        h("ul", { class: "c-muted" }, guide.notes.map((note) => h("li", {}, note))),
+        h(
+          "div",
+          { class: "c-row" },
+          h("a", { class: "btn-primary", href: guide.storeUrl(), target: "_blank", rel: "noopener" }, "Instalar WhatsApp Business"),
+          button("Volver", () => (close(), whatsappForm(c))),
+        ),
+      ),
+    );
+  }
+
   function whatsappForm(c) {
     preloadFacebook().catch(() => {});
     modal("Conectar WhatsApp", (close) =>
@@ -152,7 +171,9 @@
           "div",
           { class: "c-choice" },
           h("strong", {}, "El que ya uso con mis clientes"),
-          h("p", { class: "c-muted" }, "Debe estar en la app WhatsApp Business. Conservas tu número y tus chats, y sigues contestando desde tu teléfono. Si contestas tú, el asistente se calla en ese chat."),
+          h("p", { class: "c-muted" }, "Conservas tu número y tus chats, y sigues contestando desde tu teléfono. Si contestas tú, el asistente se calla en ese chat."),
+          h("p", {}, "¿Usas WhatsApp normal? Primero pasa tu número a WhatsApp Business."),
+          button("Ver cómo pasarlo", () => (close(), moveToBusiness(c))),
           button("Conectar mi número actual", () => launchSignup(false, close), "btn-primary"),
         ),
         h(

@@ -752,6 +752,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   <iframe id="consolePreviewFrame" style="flex:1;border:none;width:100%"></iframe>
 </div>
 
+<script src="/crm/wa-guide.js"></script>
 <script>
 (function initParticleField() {
   var canvas = document.getElementById("bgCanvas");
@@ -2415,6 +2416,27 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     return box;
   }
 
+  // Un mensaje para el cliente, con mandar por WhatsApp y copiar.
+  function messageActions(title, hint, text) {
+    var box = el("div");
+    box.style.cssText = "display:grid;gap:6px;justify-items:start";
+    var heading = el("strong", null, title);
+    heading.style.fontSize = "0.88rem";
+    var about = el("span", null, hint);
+    about.style.cssText = "font-size:0.8rem;color:var(--text-muted)";
+    var actions = el("div");
+    actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+    var share = el("button", null, "Mandar por WhatsApp");
+    share.type = "button";
+    share.onclick = function () { window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener"); };
+    var copy = el("button", "secondary", "Copiar mensaje");
+    copy.type = "button";
+    copy.onclick = function () { navigator.clipboard.writeText(text).then(function () { copy.textContent = "Copiado"; }); };
+    actions.append(share, copy);
+    box.append(heading, about, actions);
+    return box;
+  }
+
   function showConnectLink(out, link) {
     var qr = el("div");
     qr.style.cssText = "width:190px;background:#fff;border-radius:10px;overflow:hidden;line-height:0";
@@ -2431,21 +2453,15 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     input.value = link.url;
     input.setAttribute("aria-label", "Enlace para el cliente");
     input.style.cssText = "width:100%;font-family:'Fira Code',monospace;font-size:0.78rem";
-    var actions = el("div");
-    actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
-    var copy = el("button", "secondary", "Copiar enlace");
-    copy.type = "button";
-    copy.onclick = function () { navigator.clipboard.writeText(link.url).then(function () { copy.textContent = "Copiado"; }); };
-    var share = el("button", null, "Mandar por WhatsApp");
-    share.type = "button";
-    share.onclick = function () {
-      var text = "Conecta tu WhatsApp con tu asistente desde este enlace. Usas tu mismo número y toma unos 5 minutos: " + link.url;
-      window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
-    };
-    actions.append(share, copy);
+    var linkText = "Conecta tu WhatsApp con tu asistente desde este enlace. Usas tu mismo número y toma unos 5 minutos: " + link.url;
+    side.append(
+      input,
+      messageActions("Si usa WhatsApp normal", "Le explica cómo pasar su número a WhatsApp Business e incluye el enlace.", window.RadWaGuide.message(link.url)),
+      messageActions("Si ya usa WhatsApp Business", "Va directo a conectar.", linkText)
+    );
     var note = el("p", null, "Vence el " + new Date(link.expiresAt).toLocaleDateString("es-MX", { day: "numeric", month: "long" }) + ". Si están juntos, puede escanear el código con la cámara de su teléfono. Mándaselo solo al dueño del número.");
     note.style.cssText = "font-size:0.8rem;color:var(--text-muted);margin:0";
-    side.append(input, actions, note);
+    side.append(note);
     out.replaceChildren(qr, side);
   }
 

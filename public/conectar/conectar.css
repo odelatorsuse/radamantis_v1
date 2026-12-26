@@ -28,5 +28,5 @@ button:disabled { opacity: .55; cursor: default; }
 .note { border-radius: var(--radius-sm); padding: 12px 14px; background: var(--warn-bg); font-size: .98rem; }
 .note.bad { background: var(--danger-bg); }
 details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
-details ul { padding-left: 20px; display: grid; gap: 8px; font-size: .98rem; }
+details ul, .bullets { padding-left: 20px; display: grid; gap: 8px; font-size: .98rem; }
 .done { font-size: 2.6rem; line-height: 1; color: var(--ok); }

@@ -62,20 +62,16 @@
   }
 
   function moveToBusiness() {
-    const store = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "https://apps.apple.com/app/whatsapp-business/id1386412985" : "https://play.google.com/store/apps/details?id=com.whatsapp.w4b";
+    const guide = window.RadWaGuide;
     show(
       business(),
       h("h1", {}, "Primero pasa tu número a WhatsApp Business"),
-      h("p", {}, "Es gratis, es de WhatsApp y conservas tu mismo número. Hazlo en el teléfono donde tienes tu WhatsApp."),
-      h("section", { class: "card" }, list("ol", "steps", [
-        "En WhatsApp, haz una copia de seguridad: Ajustes, Chats, Copia de seguridad.",
-        "Instala WhatsApp Business. No borres todavía tu WhatsApp normal.",
-        "Ábrela, elige tu mismo número y acepta pasar tus chats.",
-        "Revisa que tus chats estén ahí y vuelve a esta página.",
-      ])),
-      h("a", { class: "button main", href: store, target: "_blank", rel: "noopener" }, "Instalar WhatsApp Business"),
-      h("button", { type: "button", onClick: ready }, "Ya la tengo, continuar"),
-      h("p", { class: "muted" }, "Ese número dejará de abrir en WhatsApp normal. Si Meta dice que tu número aún no se puede conectar, usa WhatsApp Business unos días e inténtalo otra vez con este enlace."),
+      h("p", {}, "Es la app oficial y gratuita de WhatsApp para negocios. Conservas tu mismo número y tus chats."),
+      h("section", { class: "stack" }, h("h2", {}, "Antes de empezar"), list("ul", "bullets", guide.notes)),
+      h("section", { class: "card" }, list("ol", "steps", [...guide.steps, "Vuelve a abrir este enlace para conectarlo."])),
+      h("a", { class: "button main", href: guide.storeUrl(), target: "_blank", rel: "noopener" }, "Instalar WhatsApp Business"),
+      h("button", { type: "button", onClick: ready }, "Ya la uso, continuar"),
+      h("p", { class: "muted" }, `Guarda este enlace. Funciona hasta el ${new Date(info.expiresAt).toLocaleDateString("es-MX", { day: "numeric", month: "long" })}.`),
       h("button", { type: "button", class: "link", onClick: whichApp }, "Volver"),
     );
   }

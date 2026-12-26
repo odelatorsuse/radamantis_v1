@@ -48,9 +48,9 @@ Una sola vez, en `/admin`, pestaña Plataforma: ahí están los pasos en Meta y 
 
 ### Que el cliente conecte su WhatsApp
 
-Camino principal: `/admin`, detalle del tenant, Conectores, WhatsApp, "Crear enlace para mi cliente". Da un enlace y un QR que vencen en 7 días (`src/connectLink.ts`). El dueño lo abre en su teléfono (`public/conectar/`), toca un botón y conecta el número que ya usa. El enlace no cambia un WhatsApp que ya funciona. Escribir los identificadores a mano queda como opción avanzada.
+Camino principal: `/admin`, detalle del tenant, Conectores, WhatsApp, "Crear enlace para mi cliente". Da un enlace y un QR que vencen en 30 días (`src/connectLink.ts`). El dueño lo abre en su teléfono (`public/conectar/`), toca un botón y conecta el número que ya usa. El enlace no cambia un WhatsApp que ya funciona. Escribir los identificadores a mano queda como opción avanzada.
 
-- La ventana de Meta es Embedded Signup v5 (`public/crm/wa-signup.js`). El número debe estar en la app WhatsApp Business 2.24.17 o posterior; quien usa WhatsApp normal pasa primero su número a la app Business.
+- La ventana de Meta es Embedded Signup v5 (`public/crm/wa-signup.js`). El número debe estar en la app WhatsApp Business 2.24.17 o posterior; quien usa WhatsApp normal pasa primero su número con la guía de `public/crm/wa-guide.js`, que comparten Canales, `/conectar/` y el mensaje que copia `/admin`.
 - El número sigue vivo en el teléfono (`is_on_biz_app`): no se registra de nuevo y se pide la sincronización a Meta (`requestAppSync`), obligatoria en las primeras 24 h. Los contactos y el historial del teléfono no se importan.
 - Meta exige ser Tech Provider: empresa verificada y acceso avanzado aprobado.
 

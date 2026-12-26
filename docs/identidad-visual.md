@@ -34,16 +34,26 @@ Sustituye a la opción F. Definido por Oscar en su handover de diseño. Los toke
 
 | Uso | Valor |
 |---|---|
-| Fondo (degradado) | `#080B11` a `#0C101A` |
+| Fondo, superficie, borde | `#080B11`, `#10151F`, `#212A3B` (sólidos) |
 | Acción principal y selección | `#2563EB` |
-| Acento, enlaces y flujo | `#00F2FE` |
+| Acento: icono activo y flujo | `#00F2FE` |
 | En línea | `#10B981` |
 | Pausada, necesita atención | `#FBBF24` |
 | Tipografía | Inter; Fira Code solo para ids y tokens |
 
 - Todo estado usa la cápsula `.state` (`ok`, `warn`, `bad`, con `alert` para el triángulo). El verde y el ámbar nunca son decorativos.
 - Un bot sin canal se muestra como «Sin canal», no «EN LÍNEA».
-- En `/console` el color de «Mi marca» reemplaza al cian y al azul de los botones. El tema claro redefine los mismos tokens en `public/crm/crm.css`.
+- En `/console` el color de «Mi marca» reemplaza al cian y al azul de los botones.
+
+### Estructura (2026-12-26)
+
+Oscar pidió que se vea como las herramientas comerciales. INFERIDO: se refiere a productos como ManyChat.
+
+- Superficies planas con un solo borde: sin partículas, brillos ni vidrio. El único brillo es el nodo Agente de «Flujo», pedido en el handover.
+- Escritorio: menú lateral agrupado y barra superior con ruta, buscador ⌘K, «Crear» y tema. Teléfono: barra inferior con las secciones principales, campos de 16 px para que iOS no haga zoom y tablas que se leen como fichas.
+- Las personas llevan iniciales con color y el logo de su canal; las etapas del embudo, un color fijo. Los logos salen de `public/ui/channel-icons.js`.
+- El detalle de un bot en `/admin` se divide en Resumen, Conectores, Conocimiento, Ajustes y Acceso del cliente. «Nuevo bot» es su propia pantalla.
+- Tema claro y oscuro en `/admin` y `/console`, con los mismos tokens de `public/ui/theme.css`. Oscuro es el inicial; la elección se guarda por navegador.
 
 ## Naming
 - Nombre interno del proyecto: **Radamantis**.

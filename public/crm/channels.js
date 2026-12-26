@@ -29,18 +29,18 @@
   }
   const reload = () => load().catch(fail);
 
-  const cardShell = (name, connected, problem, about, ...rest) =>
+  const cardShell = (logo, name, connected, problem, about, ...rest) =>
     h(
       "div",
       { class: "panel" },
-      h("div", { class: "c-row nowrap", style: "justify-content:space-between" }, h("h3", {}, name), connected ? h("span", { class: `c-chip ${problem ? "bad" : "ok"}` }, problem ? "Revisar" : "Conectado") : h("span", { class: "c-chip" }, "Sin conectar")),
+      h("div", { class: "c-row nowrap" }, logo, h("h3", { class: "c-grow" }, name), connected ? h("span", { class: `c-chip ${problem ? "bad" : "ok"}` }, problem ? "Revisar" : "Conectado") : h("span", { class: "c-chip" }, "Sin conectar")),
       h("p", { class: "c-muted" }, about),
       ...rest,
     );
 
   function card(c) {
     if (c.connected) {
-      return cardShell(c.displayName, true, c.problem, ABOUT[c.channel] || "",
+      return cardShell(K.channelLogo(c.channel, "c-badge logo"), c.displayName, true, c.problem, ABOUT[c.channel] || "",
         c.label && h("strong", { class: "c-ellipsis" }, c.label),
         c.problem && h("div", { class: "c-note" }, c.problem),
         c.channel === "web" && snippet(),
@@ -54,7 +54,7 @@
         ),
       );
     }
-    return cardShell(c.displayName, false, null, ABOUT[c.channel] || "",
+    return cardShell(K.channelLogo(c.channel, "c-badge logo"), c.displayName, false, null, ABOUT[c.channel] || "",
       !c.available && h("div", { class: "c-note" }, "Tu proveedor aún no termina de activar esta conexión con Meta. En cuanto lo haga, aquí la conectas con un botón."),
       h(
         "div",
@@ -66,7 +66,7 @@
   }
 
   const calendarCard = (connected) =>
-    cardShell("Google Calendar", connected, null, "El asistente ve tus horarios libres y agenda ahí.",
+    cardShell(K.badge(K.ICONS.calendar), "Google Calendar", connected, null, "El asistente ve tus horarios libres y agenda ahí.",
       h("div", { class: "c-row", style: "margin-top:auto" }, button(connected ? "Cambiar de cuenta" : "Conectar", () => openLogin("/channels/google/connect-url"), connected ? "btn-secondary c-small" : "btn-primary")),
     );
 

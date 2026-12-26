@@ -8,7 +8,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover.0" />
 <title>Radamantis · Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,7 +26,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   html, body { margin: 0; padding: 0; }
   body {
     display: grid;
-    grid-template-columns: 240px 1fr;
+    grid-template-columns: 232px minmax(0, 1fr);
     min-height: 100vh;
     color: var(--text);
     position: relative;
@@ -43,46 +43,45 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   ::-webkit-scrollbar-thumb { background: var(--surface-alt); border-radius: 8px; }
   ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--primary) 35%, transparent); }
 
-  #bgCanvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
 
-  .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.6s ease, transform 0.6s ease; }
-  .reveal.revealed { opacity: 1; transform: none; }
 
-  /* --- Sidebar --- */
-  .sidebar {
-    background: var(--bg-sidebar);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
-    border-right: 1px solid var(--border);
-    padding: 20px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 28px;
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    overflow-y: auto;
-    z-index: 2;
-  }
-  .sidebar-logo { padding: 0 8px; }
-  .sidebar-logo .name { font-weight: 800; font-size: 1.02rem; letter-spacing: 0.06em; }
-  .sidebar-logo .plan { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.16em; color: var(--text-muted); text-transform: uppercase; white-space: nowrap; margin-top: 4px; }
-  .sidebar-nav { display: flex; flex-direction: column; gap: 2px; }
-  .nav-item {
-    all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px;
-    padding: 9px 10px; border-radius: 8px; font-size: 0.88rem; color: var(--text-muted);
-    border-left: 2px solid transparent; transition: background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
-  }
+  :root[data-theme="light"] { --accent: #0E7490; }
+
+  /* --- Menú --- */
+  .sidebar { background: var(--bg-sidebar); border-right: 1px solid var(--border); padding: 18px 12px 12px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; z-index: 10; }
+  .sidebar-logo { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 0 6px; }
+  .sidebar-logo .mark { grid-row: span 2; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--primary); color: #fff; font-weight: 800; }
+  .sidebar-logo .name { font-weight: 700; font-size: 0.86rem; letter-spacing: 0.05em; }
+  .sidebar-logo .plan { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.08em; color: var(--text-muted); text-transform: uppercase; white-space: nowrap; margin-top: 1px; }
+  .sidebar-nav { display: flex; flex-direction: column; gap: 1px; }
+  .nav-item, .nav-item:hover { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 7px 10px; min-height: 36px; border-radius: var(--radius-sm); font-size: 0.875rem; font-weight: 500; color: var(--text-muted); }
   .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
-  .nav-item.active { background: var(--primary-soft); color: var(--text); border-left-color: var(--accent); font-weight: 600; }
+  .nav-item:hover { color: var(--text); background: var(--surface-alt); }
+  .nav-item.active { background: var(--primary-soft); color: var(--text); font-weight: 600; }
   .nav-item.active svg { color: var(--accent); }
-  .nav-item:hover:not(.active) { color: var(--text); background: var(--surface-alt); transform: translateX(2px); }
+  .nav-item:focus-visible { outline: 2px solid var(--primary); }
+  .sidebar-actions { margin-top: auto; display: flex; gap: 8px; }
+  .sidebar-actions #logoutBtn { flex: 1; justify-content: center; }
+  #themeBtn { padding: 9px 10px; }
+  :root[data-theme="light"] .i-sun, :root:not([data-theme="light"]) .i-moon { display: none; }
 
-  /* --- Main --- */
-  .main { padding: 28px 32px; overflow-x: hidden; min-width: 0; }
-  .topbar { position: relative; display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 22px; flex-wrap: wrap; gap: 12px; }
+  /* --- Contenido --- */
+  .main { padding: 26px 32px 48px; min-width: 0; width: 100%; max-width: 1320px; margin: 0 auto; }
+  .topbar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
   .bots-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .page-title { font-size: 1.5rem; font-weight: 700; }
+  .hint { font-size: 0.85rem; line-height: 1.5; color: var(--text-muted); margin: 0 0 14px; max-width: 80ch; }
+  .line { display: flex; gap: 8px; }
+  .field-label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--text-muted); margin: 14px 0 5px; }
+
+  /* Secciones del detalle de un bot. */
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--border); margin-bottom: 22px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button, .tabs button:hover { all: unset; cursor: pointer; padding: 10px 0; font-size: 0.88rem; font-weight: 500; color: var(--text-muted); white-space: nowrap; border-bottom: 2px solid transparent; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; border-color: var(--primary); }
+  .tabs button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .pane > .section-title:first-child { margin-top: 0; }
+  .page-title { font-size: 1.4rem; font-weight: 700; }
   .title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .search { position: relative; width: 290px; }
   .search svg { position: absolute; left: 12px; top: 50%; margin-top: -8px; width: 16px; height: 16px; color: var(--text-muted); pointer-events: none; }
@@ -94,7 +93,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   .seg { display: flex; gap: 4px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px; overflow-x: auto; max-width: 100%; }
   .seg button, .seg button:hover { all: unset; box-sizing: border-box; cursor: pointer; padding: 6px 12px; border-radius: 7px; font-size: 0.82rem; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
   .seg button:hover { color: var(--text); }
-  .seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+  .seg button[aria-pressed="true"] { background: var(--solid); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border-strong); }
   .seg button:focus-visible { outline: 2px solid var(--accent); }
   .seg .n { opacity: 0.75; margin-left: 5px; font-variant-numeric: tabular-nums; }
   .tab-view { display: none; }
@@ -102,7 +101,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
   h2.section-title { font-size: 1.02rem; margin: 32px 0 12px; display: flex; align-items: center; gap: 8px; }
   h2.section-title > svg { color: var(--accent); }
-  .panel { background: var(--panel); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
 
   /* --- Backlog (Agencia: tablero Kanban de modificaciones pendientes a
      Radamantis). 6 columnas es demasiado para un grid de columnas
@@ -110,9 +109,9 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
      por columna en vez de exprimirlas, igual de usable en desktop y
      celular. --- */
   .kanbanBoard { display: flex; gap: 16px; margin-top: 6px; overflow-x: auto; padding-bottom: 10px; }
-  .kanbanColumn { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; min-height: 220px; flex: 0 0 250px; transition: box-shadow 0.15s; }
+  .kanbanColumn { background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; min-height: 220px; flex: 0 0 250px; transition: box-shadow 0.15s; }
   .kanbanColumn.dragover { box-shadow: inset 0 0 0 2px var(--accent); }
-  .kanbanColumnTitle { font-weight: 700; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .kanbanColumnTitle { font-weight: 700; font-size: 0.85rem; color: var(--text); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
   .kanbanColumnTitle .count { background: var(--glass); border-radius: 999px; padding: 1px 8px; font-size: 0.75rem; }
   .kanbanCard { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 10px; cursor: grab; }
   .kanbanCard.dragging { opacity: 0.4; }
@@ -142,7 +141,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   /* --- Bot cards --- */
   .bot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 8px; }
   .bot-card {
-    background: var(--panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 18px; display: flex; flex-direction: column; gap: 12px;
     transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
     box-shadow: var(--shadow-sm);
@@ -151,7 +150,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   .bot-card-header { display: flex; justify-content: space-between; align-items: flex-start; }
   .bot-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--primary-soft); border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent); display: flex; align-items: center; justify-content: center; color: var(--accent); }
   .bot-icon svg { width: 22px; height: 22px; }
-  .bot-badge { font-size: 0.66rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; padding: 4px 10px; border-radius: 7px; background: var(--surface-alt); color: var(--text-muted); white-space: nowrap; }
+  .bot-badge { font-size: 0.72rem; font-weight: 600; padding: 3px 9px; border-radius: 6px; background: var(--surface-alt); color: var(--text-muted); white-space: nowrap; }
   .bot-name { font-weight: 600; font-size: 1.02rem; overflow-wrap: anywhere; }
   .bot-meta { font-size: 0.8rem; color: var(--text-muted); }
   .bot-endpoint { font-family: "Fira Code", monospace; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -201,24 +200,26 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   @media (prefers-reduced-motion: reduce) {
     .status-dot.ok { animation: none; }
   }
-  .bot-card-link, .bot-card-link:hover { all: unset; color: var(--accent); font-weight: 600; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .bot-card-link, .bot-card-link:hover { all: unset; color: var(--primary-2); font-weight: 600; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
   .bot-card-link:hover { text-decoration: underline; text-underline-offset: 3px; }
   .bot-card-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
   .bot-card-link svg { width: 14px; height: 14px; }
 
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
   th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
-  th { color: var(--text-muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  th { color: var(--text-muted); font-weight: 600; font-size: 0.78rem; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .panel:has(> table) { overflow-x: auto; }
 
   option { background: var(--solid); color: var(--text); }
-  input, select, button, textarea { font-family: inherit; font-size: 0.9rem; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--glass); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
+  input, select, button, textarea { font-family: inherit; font-size: 0.9rem; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--field); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
   textarea { width: 100%; min-height: 90px; }
   button { cursor: pointer; transition: filter 150ms ease, box-shadow 150ms ease; }
   button:hover { filter: brightness(1.1); }
   button:where(:not(.secondary)) { background: var(--cta); border-color: transparent; color: #fff; font-weight: 600; }
   button.secondary { background: var(--glass); color: var(--text); border-color: var(--border); display: inline-flex; align-items: center; gap: 6px; }
-  button.secondary:hover { border-color: var(--accent); }
+  button.secondary:hover { border-color: var(--border-strong); background: var(--surface-alt); filter: none; }
   button.secondary svg { width: 14px; height: 14px; }
   form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
   #tenantForm { display: block; }
@@ -234,10 +235,13 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   .metric .label { font-size: 0.75rem; color: var(--text-muted); }
   #tenantDetail { display: none; }
 
-  #authGate { grid-column: 1 / -1; max-width: 420px; margin: 100px auto; text-align: center; animation: authIn 0.7s cubic-bezier(.2,.8,.2,1); }
-  #authGate .panel { text-align: left; }
-  #authGate .panel:first-of-type { box-shadow: var(--shadow-lg); }
-  @keyframes authIn { from { opacity: 0; transform: translateY(24px) scale(0.98); } to { opacity: 1; transform: none; } }
+  #authGate { grid-column: 1 / -1; width: min(380px, calc(100vw - 40px)); margin: auto; padding: 40px 0; }
+  #authGate .sidebar-logo { padding: 0; margin-bottom: 30px; }
+  #authGate form { display: block; margin: 0; }
+  #authGate input { width: 100%; height: 42px; }
+  #authGate form button { width: 100%; height: 42px; margin-top: 18px; }
+  #authGate details { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--border); }
+  #authGate summary { cursor: pointer; font-size: 0.85rem; color: var(--text-muted); }
 
   /* Aviso de sesión real del cliente, encima de su consola. */
   #consolePreviewOverlay { display: none; position: fixed; inset: 0; z-index: 100; background: var(--bg); flex-direction: column; }
@@ -248,51 +252,75 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
   @media (max-width: 1100px) { .bot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 768px) {
-    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    body { display: block; }
     .bot-grid { grid-template-columns: minmax(0, 1fr); }
     .bots-tools, .search { width: 100%; }
     .search { flex: 1; }
     .search kbd { display: none; }
     .session-bar p { display: none; }
-    .sidebar { flex-direction: row; align-items: center; overflow-x: auto; gap: 16px; padding: 12px 16px; position: sticky; top: 0; height: auto; z-index: 10; }
-    .sidebar-nav { flex-direction: row; }
-    .main { padding: 20px; }
+    .sidebar { flex-direction: row; align-items: center; height: 56px; padding: 0 12px 0 14px; border-right: 0; border-bottom: 1px solid var(--border); }
+    .sidebar-logo { padding: 0; }
+    .sidebar-actions { margin: 0 0 0 auto; }
+    .sidebar-nav { position: fixed; inset: auto 0 0 0; z-index: 30; display: flex; flex-direction: row; background: var(--bg-sidebar); border-top: 1px solid var(--border); padding: 5px 4px calc(5px + env(safe-area-inset-bottom)); }
+    .nav-item, .nav-item:hover { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; padding: 5px 0; font-size: 0.66rem; font-weight: 600; background: none; }
+    .nav-item.active { background: none; color: var(--primary-2); }
+    .nav-item.active svg { color: inherit; }
+    .nav-item svg { width: 21px; height: 21px; }
+    .main { padding: 18px 16px calc(90px + env(safe-area-inset-bottom)); }
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .filters select { width: 100%; }
+    .line { flex-wrap: wrap; }
+    .line > input { flex: 1 1 100% !important; }
+    .kanbanColumn { flex-basis: 78vw; }
+    input:not([type="checkbox"]), textarea, select { font-size: 16px !important; }
+    form > input, form > select { flex: 1 1 100% !important; width: 100% !important; }
+    /* Cada fila de una tabla de datos es una ficha: la etiqueta sale del
+       encabezado (data-label). */
+    table.cards thead { display: none; }
+    table.cards tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    table.cards tr:last-child { border-bottom: 0; }
+    table.cards td { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 4px 0; border: 0; text-align: right; overflow-wrap: anywhere; }
+    table.cards td::before { content: attr(data-label); flex: none; color: var(--text-muted); font-size: 0.8rem; text-align: left; }
+    table.cards td[data-label=""]::before { display: none; }
   }
 </style>
+<script>document.documentElement.dataset.theme = localStorage.getItem("radamantisTheme") || "dark";</script>
 </head>
 <body>
 
-<canvas id="bgCanvas" aria-hidden="true"></canvas>
-
 <div id="authGate" style="display:none">
-  <h1 class="page-title">Radamantis · Admin</h1>
-
-  <p class="empty">Inicia sesión con tu usuario y contraseña.</p>
-  <div class="panel">
-    <form id="loginForm" style="margin:0">
-      <input id="loginEmail" type="email" placeholder="Email" style="flex:1" required />
-      <input id="loginPassword" type="password" placeholder="Contraseña" style="flex:1" required />
-      <button type="submit">Entrar</button>
-    </form>
+  <div class="sidebar-logo">
+    <span class="mark" aria-hidden="true">R</span>
+    <div class="name">RADAMANTIS</div>
+    <div class="plan">Admin · Super-admin</div>
   </div>
+  <h1 class="page-title">Entra al panel</h1>
+  <form id="loginForm">
+    <label class="field-label" for="loginEmail">Correo</label>
+    <input id="loginEmail" type="email" autocomplete="username" required />
+    <label class="field-label" for="loginPassword">Contraseña</label>
+    <input id="loginPassword" type="password" autocomplete="current-password" required />
+    <button type="submit">Entrar</button>
+  </form>
   <p class="error" id="loginError"></p>
-
-  <p class="empty" style="margin-top:20px">— o, si eres Oscar y tienes la llave maestra —</p>
-  <div class="panel">
-    <form id="authForm" style="margin:0">
-      <input id="adminKeyInput" type="password" placeholder="Admin API key" style="flex:1" />
-      <button type="submit">Entrar con API key</button>
+  <details id="keyLogin">
+    <summary>Entrar con la llave maestra</summary>
+    <form id="authForm">
+      <label class="field-label" for="adminKeyInput">Admin API key</label>
+      <input id="adminKeyInput" type="password" autocomplete="off" />
+      <button type="submit" class="secondary" style="justify-content:center">Entrar con API key</button>
     </form>
-  </div>
-  <p class="error" id="authError"></p>
+    <p class="error" id="authError"></p>
+  </details>
 </div>
 
 <aside class="sidebar" id="sidebar" style="display:none">
   <div class="sidebar-logo">
+    <span class="mark" aria-hidden="true">R</span>
     <div class="name">RADAMANTIS</div>
     <div class="plan">Admin · Super-admin</div>
   </div>
-  <nav class="sidebar-nav">
+  <nav class="sidebar-nav" aria-label="Principal">
     <button class="nav-item active" data-tab="bots">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><path d="M4 13H2M22 13h-2"/></svg>
       Bots
@@ -318,7 +346,10 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       Backlog
     </button>
   </nav>
-  <button class="secondary" id="logoutBtn" style="margin-top:auto">Cerrar sesión</button>
+  <div class="sidebar-actions">
+    <button class="secondary" id="logoutBtn">Cerrar sesión</button>
+    <button class="secondary" id="themeBtn" aria-label="Cambiar entre tema claro y oscuro"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+  </div>
 </aside>
 
 <main class="main" id="app" style="display:none">
@@ -343,10 +374,19 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     <div id="tenantDetail">
       <nav class="crumbs" aria-label="Ruta"><span>Panel</span><span><button type="button" id="closeDetailBtn">Bots</button></span><span aria-current="page" id="detailCrumb"></span></nav>
       <div class="title-row" style="margin-bottom:18px"><h1 class="page-title" id="detailTitle"></h1><span class="bot-badge" id="detailVertical"></span><span id="detailState"></span></div>
+      <div class="tabs" id="detailTabs" role="tablist" aria-label="Secciones del bot">
+        <button type="button" role="tab" data-pane="resumen">Resumen</button>
+        <button type="button" role="tab" data-pane="conectores">Conectores</button>
+        <button type="button" role="tab" data-pane="conocimiento">Conocimiento</button>
+        <button type="button" role="tab" data-pane="ajustes">Ajustes</button>
+        <button type="button" role="tab" data-pane="acceso">Acceso del cliente</button>
+      </div>
+
+      <div class="pane" id="pane-resumen" role="tabpanel">
       <div class="metrics" id="detailMetrics"></div>
 
       <h2 class="section-title">Flujo</h2>
-      <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Así está armado este bot ahora mismo — datos reales, no una maqueta.</p>
+      <p class="hint">Así está armado este bot ahora mismo — datos reales, no una maqueta.</p>
       <div class="panel" id="flowDiagram">
         <div class="flow-legend">
           <span><span class="flow-legend-line solid"></span>flujo de mensajes</span>
@@ -361,13 +401,15 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
           </div>
         </div>
       </div>
+      </div>
 
+      <div class="pane" id="pane-conectores" role="tabpanel" hidden>
       <h2 class="section-title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.5"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L12.5 19.5"/></svg>
         Conectores
       </h2>
       <div class="panel">
-        <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Elige un canal y vincúlalo a este tenant.</p>
+        <p class="hint">Elige un canal y vincúlalo a este tenant.</p>
         <div class="connector-grid" id="connectorGrid"></div>
         <form id="channelForm" style="margin-top:16px;flex-wrap:wrap">
           <div id="channelFieldsContainer" style="display:flex;gap:8px;flex:1;flex-wrap:wrap"></div>
@@ -378,31 +420,96 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
       <div class="panel" id="channelsList" style="background:transparent;border:none;padding:0"></div>
       <p id="channelUpdateError"></p>
+      </div>
 
+      <div class="pane" id="pane-conocimiento" role="tabpanel" hidden>
+      <h2 class="section-title">Base de conocimiento (KB)</h2>
+      <p class="hint">Pega un array JSON de <code>{"id": "...", "content": "..."}</code> — se embebe y se sube a Vectorize directo, sin CLI.</p>
+      <div class="panel">
+      <form id="kbForm">
+        <textarea id="kbDocsInput" placeholder='[{"id":"horario","content":"Lunes a viernes 9 a 18"}]' style="min-height:120px"></textarea>
+        <button type="submit">Cargar KB</button>
+      </form>
+      <p id="kbError"></p>
+      </div>
+      </div>
+
+      <div class="pane" id="pane-ajustes" role="tabpanel" hidden>
+      <h2 class="section-title">Comportamiento</h2>
+      <div class="panel">
+      <form id="settingsForm">
+        <select id="settingsTone">
+          <option value="calido">Cálido</option>
+          <option value="formal">Formal</option>
+          <option value="divertido">Divertido</option>
+        </select>
+        <select id="settingsLanguage">
+          <option value="es">Español</option>
+          <option value="en">Inglés</option>
+          <option value="pt">Portugués</option>
+        </select>
+        <input id="settingsCurrency" placeholder="Moneda (ej. MXN)" style="width:100px" />
+        <input id="settingsTimezone" placeholder="Zona horaria (ej. America/Mexico_City)" style="width:220px" />
+        <button type="submit">Guardar</button>
+      </form>
+      <label class="field-label" for="settingsPromptOverride">Override de prompt (vacío = usa el del vertical)</label>
+      <textarea id="settingsPromptOverride" placeholder="Instrucciones a medida para este tenant..."></textarea>
+
+      <label class="field-label">Horario de atención por día (varía por negocio)</label>
+      <table id="businessHoursTable" style="margin-bottom:10px">
+        <thead><tr><th>Día</th><th>Abierto</th><th>Desde</th><th>Hasta</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="settingsError"></p>
+      </div>
+
+      <h2 class="section-title">Calendario</h2>
+      <div class="panel">
+      <div id="calendarStatus" style="font-size:0.9rem"></div>
+      <p id="calendarError"></p>
+      </div>
+
+      <h2 class="section-title" id="dangerTitle" style="color:var(--danger)">Zona de peligro</h2>
+      <div class="panel" id="deleteTenantPanel" style="border-color:var(--danger)">
+        <p class="hint">Borra este cliente PARA SIEMPRE: conversaciones, citas, KB, catálogo, canales conectados, calendario, todo. No se puede deshacer.</p>
+        <button class="secondary" id="deleteTenantOpenBtn" style="border-color:var(--danger);color:var(--danger)">Borrar cliente</button>
+        <div id="deleteTenantConfirm" style="display:none;margin-top:12px">
+          <label class="field-label">Escribe el id exacto del tenant (<code id="deleteTenantIdLabel"></code>) para confirmar</label>
+          <div class="line" style="margin-top:6px">
+            <input type="text" id="deleteTenantConfirmInput" placeholder="id del tenant" style="flex:1" />
+            <button id="deleteTenantConfirmBtn" style="background:var(--danger-deep);border-color:var(--danger)">Borrar para siempre</button>
+            <button class="secondary" id="deleteTenantCancelBtn">Cancelar</button>
+          </div>
+          <p class="error" id="deleteTenantError"></p>
+        </div>
+      </div>
+      </div>
+
+      <div class="pane" id="pane-acceso" role="tabpanel" hidden>
       <h2 class="section-title">Acceso a consola del cliente</h2>
       <div class="panel">
-        <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Comparte esta URL con tu cliente junto con su usuario y contraseña — ahí administra su propio negocio (citas, catálogo, KB, etc.).</p>
-        <div style="display:flex;gap:8px;margin-bottom:14px">
+        <p class="hint">Comparte esta URL con tu cliente junto con su usuario y contraseña — ahí administra su propio negocio (citas, catálogo, KB, etc.).</p>
+        <div class="line" style="margin-bottom:14px">
           <input type="text" id="consoleUrlDisplay" readonly style="flex:1;font-family:'Fira Code',monospace;font-size:0.8rem" />
           <button type="button" class="secondary" id="copyConsoleUrlBtn">Copiar URL</button>
           <button type="button" id="viewConsoleBtn">Ver consola (sin salir de aquí)</button>
         </div>
         <p class="error" id="viewConsoleError"></p>
 
-        <table id="tenantUsersTable">
+        <table class="cards" id="tenantUsersTable">
           <thead><tr><th>Email</th><th>Desde</th><th></th></tr></thead>
           <tbody></tbody>
         </table>
         <p class="empty" id="tenantUsersEmpty" style="display:none">Sin usuarios de consola todavía.</p>
 
         <div id="resetPasswordPanel" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
-          <label style="font-size:0.8rem;color:var(--text-muted)">Nueva contraseña para <code id="resetPasswordEmail"></code> (mínimo 15 caracteres, generada al azar)</label>
-          <div style="display:flex;gap:8px;margin-top:6px">
+          <label class="field-label">Nueva contraseña para <code id="resetPasswordEmail"></code> (mínimo 15 caracteres, generada al azar)</label>
+          <div class="line" style="margin-top:6px">
             <input type="text" id="resetPasswordValue" readonly style="flex:1;font-family:'Fira Code',monospace" />
             <button type="button" class="secondary" id="regenerateResetPasswordBtn">Generar otra</button>
             <button type="button" class="secondary" id="copyResetPasswordBtn">Copiar</button>
           </div>
-          <div style="margin-top:8px;display:flex;gap:8px">
+          <div class="line" style="margin-top:8px">
             <button id="confirmResetPasswordBtn">Guardar nueva contraseña</button>
             <button class="secondary" id="cancelResetPasswordBtn">Cancelar</button>
           </div>
@@ -419,58 +526,6 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         </form>
         <p class="error" id="newTenantUserMsg"></p>
       </div>
-
-      <h2 class="section-title">Config en caliente</h2>
-      <form id="settingsForm">
-        <select id="settingsTone">
-          <option value="calido">Cálido</option>
-          <option value="formal">Formal</option>
-          <option value="divertido">Divertido</option>
-        </select>
-        <select id="settingsLanguage">
-          <option value="es">Español</option>
-          <option value="en">Inglés</option>
-          <option value="pt">Portugués</option>
-        </select>
-        <input id="settingsCurrency" placeholder="Moneda (ej. MXN)" style="width:100px" />
-        <input id="settingsTimezone" placeholder="Zona horaria (ej. America/Mexico_City)" style="width:220px" />
-        <button type="submit">Guardar</button>
-      </form>
-      <label for="settingsPromptOverride" style="font-size:0.85rem;color:var(--text-muted)">Override de prompt (vacío = usa el del vertical)</label>
-      <textarea id="settingsPromptOverride" placeholder="Instrucciones a medida para este tenant..."></textarea>
-
-      <label style="font-size:0.85rem;color:var(--text-muted)">Horario de atención por día (varía por negocio)</label>
-      <table id="businessHoursTable" style="margin-bottom:10px">
-        <thead><tr><th>Día</th><th>Abierto</th><th>Desde</th><th>Hasta</th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p id="settingsError"></p>
-
-      <h2 class="section-title">Base de conocimiento (KB)</h2>
-      <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Pega un array JSON de <code>{"id": "...", "content": "..."}</code> — se embebe y se sube a Vectorize directo, sin CLI.</p>
-      <form id="kbForm">
-        <textarea id="kbDocsInput" placeholder='[{"id":"horario","content":"Lunes a viernes 9 a 18"}]' style="min-height:120px"></textarea>
-        <button type="submit">Cargar KB</button>
-      </form>
-      <p id="kbError"></p>
-
-      <h2 class="section-title">Calendario</h2>
-      <div id="calendarStatus" style="font-size:0.9rem"></div>
-      <p id="calendarError"></p>
-
-      <h2 class="section-title" style="color:var(--danger)">Zona de peligro</h2>
-      <div class="panel" id="deleteTenantPanel" style="border-color:var(--danger)">
-        <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Borra este cliente PARA SIEMPRE: conversaciones, citas, KB, catálogo, canales conectados, calendario, todo. No se puede deshacer.</p>
-        <button class="secondary" id="deleteTenantOpenBtn" style="border-color:var(--danger);color:var(--danger)">Borrar cliente</button>
-        <div id="deleteTenantConfirm" style="display:none;margin-top:12px">
-          <label style="font-size:0.8rem;color:var(--text-muted)">Escribe el id exacto del tenant (<code id="deleteTenantIdLabel"></code>) para confirmar</label>
-          <div style="display:flex;gap:8px;margin-top:6px">
-            <input type="text" id="deleteTenantConfirmInput" placeholder="id del tenant" style="flex:1" />
-            <button id="deleteTenantConfirmBtn" style="background:var(--danger-deep);border-color:var(--danger)">Borrar para siempre</button>
-            <button class="secondary" id="deleteTenantCancelBtn">Cancelar</button>
-          </div>
-          <p class="error" id="deleteTenantError"></p>
-        </div>
       </div>
     </div>
 
@@ -482,13 +537,13 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       <div class="bot-grid" id="botGrid"></div>
       <p class="empty" id="tenantsEmpty" style="display:none"></p>
 
-      <div id="tenantCreateSection">
-        <h2 class="section-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-          Onboarding de cliente nuevo
-        </h2>
+    </div>
+
+    <div id="tenantCreateSection" style="display:none">
+      <nav class="crumbs" aria-label="Ruta"><span>Panel</span><span><button type="button" id="closeCreateBtn">Bots</button></span><span aria-current="page">Nuevo bot</span></nav>
+      <h1 class="page-title" style="margin-bottom:18px">Nuevo bot</h1>
         <div class="panel">
-          <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Elige el giro del negocio — define el tono del bot, qué puede hacer (agenda de citas o solo preguntas) y qué documentos de KB conviene subir después.</p>
+          <p class="hint">Elige el giro del negocio — define el tono del bot, qué puede hacer (agenda de citas o solo preguntas) y qué documentos de KB conviene subir después.</p>
           <div class="connector-grid wide" id="verticalGrid"></div>
           <button type="button" class="secondary" id="verticalToggle" style="margin-top:10px"></button>
 
@@ -496,7 +551,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
             <input id="tenantId" placeholder="id (ej. vet-norte)" required style="width:100%;display:block" />
             <input id="tenantName" placeholder="Nombre del negocio" required style="width:100%;display:block;margin-top:8px" />
 
-            <label style="display:block;font-size:0.8rem;color:var(--text-muted);margin-top:14px;margin-bottom:4px">Zona horaria del negocio</label>
+            <label class="field-label">Zona horaria del negocio</label>
             <input id="tenantTimezone" list="tzList" value="America/Mexico_City" style="width:100%;display:block" />
             <datalist id="tzList">
               <option value="America/Mexico_City"></option>
@@ -511,7 +566,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
             </datalist>
             <p style="font-size:0.78rem;color:var(--text-muted);margin-top:4px">Importante para que las citas se calculen bien — no se puede adivinar del giro.</p>
 
-            <label style="display:block;font-size:0.8rem;color:var(--text-muted);margin-top:14px;margin-bottom:4px">Canal inicial</label>
+            <label class="field-label">Canal inicial</label>
             <select id="tenantChannelChoice" style="width:100%;display:block">
               <option value="">Decidir después (lo vinculas en Conectores)</option>
               <option value="telegram">Telegram</option>
@@ -520,11 +575,11 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
             <input id="tenantChannelValue" style="width:100%;display:none;margin-top:8px" />
 
             <div id="tenantStaffGroup" style="display:none;margin-top:14px">
-              <label style="display:block;font-size:0.8rem;color:var(--text-muted);margin-bottom:4px">Personal a agendar por separado (opcional)</label>
+              <label class="field-label">Personal a agendar por separado (opcional)</label>
               <input id="tenantStaffInput" placeholder="ej. Ana, Carlos — vacío si agenda con el negocio en general" style="width:100%;display:block" />
             </div>
             <div id="tenantPadelModeGroup" style="display:none;margin-top:14px">
-              <label style="display:block;font-size:0.8rem;color:var(--text-muted);margin-bottom:4px">¿Cómo juegan normalmente?</label>
+              <label class="field-label">¿Cómo juegan normalmente?</label>
               <select id="tenantPadelModeInput" style="width:100%;display:block">
                 <option value="individual">Retas americanas (pareja rotativa)</option>
                 <option value="pareja">Torneos de pareja fija</option>
@@ -538,7 +593,6 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
           <div id="verticalKbHint" style="font-size:0.8rem;color:var(--text-muted);margin-top:8px"></div>
           <p class="error" id="tenantError"></p>
         </div>
-      </div>
     </div>
   </section>
 
@@ -551,7 +605,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       </div>
     </div>
     <div class="panel">
-      <table id="handoffsTable">
+      <table class="cards" id="handoffsTable">
         <thead><tr><th>Tenant</th><th>Canal</th><th>Chat</th><th>Motivo</th><th>Desde</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
@@ -569,11 +623,11 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     </div>
 
     <h2 class="section-title">OpenAI</h2>
-    <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Costo ESTIMADO calculado sobre uso real (tokens, minutos de audio) con las tarifas públicas de OpenAI — no es el número exacto de tu factura, pero se calcula sobre datos reales, nunca inventados.</p>
+    <p class="hint">Costo ESTIMADO calculado sobre uso real (tokens, minutos de audio) con las tarifas públicas de OpenAI — no es el número exacto de tu factura, pero se calcula sobre datos reales, nunca inventados.</p>
     <div class="metrics" id="usageCostMetrics"></div>
 
     <div class="panel">
-      <table id="usageTable">
+      <table class="cards" id="usageTable">
         <thead><tr><th>Tenant</th><th>Requests</th><th>Prompt tokens</th><th>Completion tokens</th><th>Costo estimado (total)</th><th>Detalle</th></tr></thead>
         <tbody></tbody>
       </table>
@@ -581,10 +635,10 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     </div>
 
     <h2 class="section-title">Cloudflare</h2>
-    <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Costo ESTIMADO de infraestructura (Workers, D1, Durable Objects, Vectorize) solo del mes en curso — Cloudflare no expone histórico completo por esta vía. El almacenamiento de Durable Objects es a nivel de TODA la cuenta (la API de Cloudflare no permite aislarlo por Worker).</p>
+    <p class="hint">Costo ESTIMADO de infraestructura (Workers, D1, Durable Objects, Vectorize) solo del mes en curso — Cloudflare no expone histórico completo por esta vía. El almacenamiento de Durable Objects es a nivel de TODA la cuenta (la API de Cloudflare no permite aislarlo por Worker).</p>
     <div class="metrics" id="cloudflareCostMetrics"></div>
     <div class="panel" id="cloudflareUsagePanel">
-      <table id="cloudflareUsageTable">
+      <table class="cards" id="cloudflareUsageTable">
         <thead><tr><th>Métrica</th><th>Uso</th><th>Costo estimado</th></tr></thead>
         <tbody></tbody>
       </table>
@@ -600,9 +654,9 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         <h1 class="page-title">Equipo</h1>
       </div>
     </div>
-    <p style="font-size:0.85rem;color:var(--text-muted)">Admin = acceso total. Operador = ve todo pero no puede crear tenants, rotar tokens de canal ni ver Uso.</p>
+    <p class="hint">Admin = acceso total. Operador = ve todo pero no puede crear tenants, rotar tokens de canal ni ver Uso.</p>
     <div class="panel">
-      <table id="teamTable">
+      <table class="cards" id="teamTable">
         <thead><tr><th>Email</th><th>Rol</th><th>Desde</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
@@ -632,14 +686,14 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         <h1 class="page-title">Plataforma</h1>
       </div>
     </div>
-    <p style="font-size:0.85rem;color:var(--text-muted)">Credenciales compartidas por TODOS los tenants — se configuran una sola vez aquí, nunca por cliente. Cada cliente conecta después sus propias cuentas desde su consola, en "Canales". Para WhatsApp también puedes mandarle un enlace desde el detalle del tenant, en "Conectores".</p>
+    <p class="hint">Credenciales compartidas por TODOS los tenants — se configuran una sola vez aquí, nunca por cliente. Cada cliente conecta después sus propias cuentas desde su consola, en "Canales". Para WhatsApp también puedes mandarle un enlace desde el detalle del tenant, en "Conectores".</p>
 
     <h2 class="section-title">
       <span style="width:16px;height:16px;display:inline-flex;vertical-align:-3px;margin-right:2px"><svg viewBox="0 0 24 24" fill="#1877F2" xmlns="http://www.w3.org/2000/svg"><path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/></svg></span>
       Meta (WhatsApp, Facebook e Instagram)
     </h2>
     <div class="panel">
-      <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0">Pasos en <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener" style="color:var(--accent)">developers.facebook.com/apps</a>:</p>
+      <p class="hint">Pasos en <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener" style="color:var(--primary-2)">developers.facebook.com/apps</a>:</p>
       <ol style="font-size:0.85rem;color:var(--text-muted);padding-left:18px;margin-top:0">
         <li>Crea una app de tipo "Negocio" y agrega <strong>WhatsApp</strong>, <strong>Messenger</strong>, <strong>Instagram</strong> y <strong>Inicio de sesión con Facebook para empresas</strong>. Copia abajo el App ID y el App Secret (Configuración, Básica).</li>
         <li>En Webhooks pega la URL y el Verify Token de abajo. En <em>WhatsApp Business Account</em> suscribe <code>messages</code>, <code>message_template_status_update</code>, <code>template_category_update</code>, <code>user_preferences</code>, <code>account_update</code> y <code>smb_message_echoes</code>. En <em>Page</em> e <em>Instagram</em>, <code>messages</code> y <code>messaging_postbacks</code>.</li>
@@ -648,19 +702,19 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         <li>Verifica tu empresa y pide acceso avanzado en Revisión de la app: <code>whatsapp_business_messaging</code>, <code>whatsapp_business_management</code>, <code>pages_messaging</code>, <code>pages_show_list</code>, <code>pages_manage_metadata</code>, <code>instagram_basic</code> e <code>instagram_manage_messages</code>. Hasta entonces solo conectan las cuentas con un rol en la app.</li>
       </ol>
 
-      <label style="font-size:0.8rem;color:var(--text-muted)">Webhook URL (pégala en Meta)</label>
-      <div style="display:flex;gap:8px;margin-bottom:10px">
+      <label class="field-label">Webhook URL (pégala en Meta)</label>
+      <div class="line" style="margin-bottom:10px">
         <input id="platformWebhookUrl" readonly style="flex:1;font-family:'Fira Code',monospace;font-size:0.78rem" />
         <button type="button" class="secondary" id="copyWebhookUrlBtn">Copiar</button>
       </div>
 
-      <label style="font-size:0.8rem;color:var(--text-muted)">Dirección de regreso (OAuth, pégala en Meta)</label>
+      <label class="field-label">Dirección de regreso (OAuth, pégala en Meta)</label>
       <input id="platformOauthUrl" readonly style="width:100%;margin-bottom:10px;font-family:'Fira Code',monospace;font-size:0.78rem" />
 
       <form id="platformSettingsForm" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:stretch">
         <div class="channel-field-group">
           <label>Verify Token (pégalo en Meta, no lo cambies si ya lo pegaste)</label>
-          <div style="display:flex;gap:8px">
+          <div class="line">
             <input id="platformVerifyToken" style="flex:1;font-family:'Fira Code',monospace;font-size:0.8rem" />
             <button type="button" class="secondary" id="generateVerifyTokenBtn">Generar nuevo</button>
           </div>
@@ -696,7 +750,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         <h1 class="page-title">Backlog</h1>
       </div>
     </div>
-    <p style="font-size:0.85rem;color:var(--text-muted)">Modificaciones pendientes a Radamantis — arrastra una tarjeta para cambiar su estado. "Pendiente" = necesita algo de ti (aprobarla, aclararla, revisar una duda). Mover una tarjeta a "Aprobado" es lo que dispara que se empiece a trabajar en ella. "En espera" = la pausamos a propósito, no es prioridad ahora. "Test" = código hecho y probado, esperando que la pruebes o apruebes el deploy. "Terminada" = ya desplegada y confirmada.</p>
+    <p class="hint">Modificaciones pendientes a Radamantis — arrastra una tarjeta para cambiar su estado. "Pendiente" = necesita algo de ti (aprobarla, aclararla, revisar una duda). Mover una tarjeta a "Aprobado" es lo que dispara que se empiece a trabajar en ella. "En espera" = la pausamos a propósito, no es prioridad ahora. "Test" = código hecho y probado, esperando que la pruebes o apruebes el deploy. "Terminada" = ya desplegada y confirmada.</p>
 
     <div class="panel">
       <h3 style="margin-top:0">+ Nueva tarea</h3>
@@ -752,104 +806,14 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   <iframe id="consolePreviewFrame" style="flex:1;border:none;width:100%"></iframe>
 </div>
 
+<script src="/ui/channel-icons.js"></script>
 <script src="/crm/wa-guide.js"></script>
 <script>
-(function initParticleField() {
-  var canvas = document.getElementById("bgCanvas");
-  if (!canvas || !canvas.getContext) return;
-  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var ctx = canvas.getContext("2d");
-  var w, h, particles, rafId;
-  var COLORS = ["37,99,235", "0,242,254"];
-
-  function resize() {
-    w = canvas.width = window.innerWidth;
-    h = canvas.height = window.innerHeight;
-    var count = w < 640 ? 22 : 48;
-    particles = [];
-    for (var i = 0; i < count; i++) {
-      particles.push({
-        x: Math.random() * w, y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.22, vy: (Math.random() - 0.5) * 0.22,
-        r: Math.random() * 1.5 + 0.6,
-        c: COLORS[i % COLORS.length],
-      });
-    }
-  }
-
-  function frame() {
-    ctx.clearRect(0, 0, w, h);
-    for (var i = 0; i < particles.length; i++) {
-      var p = particles[i];
-      p.x += p.vx; p.y += p.vy;
-      if (p.x < 0 || p.x > w) p.vx *= -1;
-      if (p.y < 0 || p.y > h) p.vy *= -1;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(" + p.c + ",0.75)";
-      ctx.fill();
-    }
-    for (var i = 0; i < particles.length; i++) {
-      for (var j = i + 1; j < particles.length; j++) {
-        var a = particles[i], b = particles[j];
-        var dx = a.x - b.x, dy = a.y - b.y;
-        var dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 130) {
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.strokeStyle = "rgba(150,160,220," + (0.14 * (1 - dist / 130)) + ")";
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        }
-      }
-    }
-  }
-
-  function loop() { frame(); rafId = requestAnimationFrame(loop); }
-  function start() { if (!rafId && !reduceMotion) loop(); }
-  function stop() { if (rafId) { cancelAnimationFrame(rafId); rafId = null; } }
-
-  window.addEventListener("resize", resize);
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) stop(); else start();
-  });
-
-  resize();
-  if (reduceMotion) { frame(); } else { start(); }
-})();
-
 (function () {
   var STORAGE_KEY = "radamantisAdminKey";
   var STORAGE_ROLE_KEY = "radamantisAdminRole";
   var BOT_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><path d="M4 13H2M22 13h-2"/></svg>';
   var ARROW_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>';
-
-  // Scroll-reveal: fade+rise cards into view. Force-reveals after a timeout
-  // so nothing stays invisible if IntersectionObserver misbehaves — this is
-  // a working tool, not a demo (mismo patrón que consoleHtml.ts).
-  var revealObserver = ("IntersectionObserver" in window)
-    ? new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("revealed");
-            revealObserver.unobserve(entry.target);
-          }
-        });
-      }, { threshold: 0.1 })
-    : null;
-
-  function observeReveal(el) {
-    el.classList.add("reveal");
-    if (revealObserver) {
-      revealObserver.observe(el);
-      setTimeout(function () { el.classList.add("revealed"); }, 2500);
-    } else {
-      el.classList.add("revealed");
-    }
-  }
-
-  document.querySelectorAll(".panel").forEach(observeReveal);
 
   function adminKey() { return localStorage.getItem(STORAGE_KEY) || ""; }
   // Rol "admin" implícito para quien entra con la API key maestra (acceso
@@ -878,11 +842,29 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     document.getElementById("app").style.display = "none";
     document.getElementById("authGate").style.display = "block";
     document.getElementById("authError").textContent = err || "";
+    if (err) document.getElementById("keyLogin").open = true;
   }
+
+  document.getElementById("themeBtn").addEventListener("click", function () {
+    var theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("radamantisTheme", theme);
+  });
+
+  // En el teléfono las tablas de datos se leen como fichas: cada celda
+  // toma su etiqueta del encabezado de su columna.
+  document.querySelectorAll("table.cards").forEach(function (table) {
+    var labels = Array.prototype.map.call(table.querySelectorAll("thead th"), function (th) { return th.textContent; });
+    new MutationObserver(function () {
+      table.querySelectorAll("tbody tr").forEach(function (row) {
+        Array.prototype.forEach.call(row.cells, function (cell, i) { cell.dataset.label = labels[i] || ""; });
+      });
+    }).observe(table.tBodies[0], { childList: true, subtree: true });
+  });
 
   function showApp() {
     document.getElementById("authGate").style.display = "none";
-    document.getElementById("sidebar").style.display = "flex";
+    document.getElementById("sidebar").style.display = "";
     document.getElementById("app").style.display = "block";
     applyRoleUI();
     loadAll();
@@ -898,9 +880,9 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     document.getElementById("navTeam").style.display = admin ? "" : "none";
     document.getElementById("navPlatform").style.display = admin ? "" : "none";
     document.getElementById("navBacklog").style.display = admin ? "" : "none";
-    document.getElementById("tenantCreateSection").style.display = admin ? "" : "none";
     document.getElementById("newBotBtn").style.display = admin ? "" : "none";
     document.getElementById("deleteTenantPanel").style.display = admin ? "" : "none";
+    document.getElementById("dangerTitle").style.display = admin ? "" : "none";
   }
 
   document.querySelectorAll(".nav-item").forEach(function (btn) {
@@ -987,7 +969,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     grid.replaceChildren.apply(grid, bots.map(botCard));
     var empty = document.getElementById("tenantsEmpty");
     empty.style.display = bots.length ? "none" : "block";
-    empty.textContent = tenants.length ? "Ningún bot coincide con la búsqueda." : "Todavía no tienes bots. Crea el primero aquí abajo.";
+    empty.textContent = tenants.length ? "Ningún bot coincide con la búsqueda." : "Todavía no tienes bots. Crea el primero con + Nuevo Bot.";
   }
 
   function botCard(t) {
@@ -1017,6 +999,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
   function showBotsList() {
     document.getElementById("tenantDetail").style.display = "none";
+    document.getElementById("tenantCreateSection").style.display = "none";
     document.getElementById("botsListView").style.display = "block";
     document.getElementById("botsTopbar").style.display = "";
     currentDetailTenantId = null;
@@ -1040,8 +1023,23 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     botSearch.select();
   });
   document.getElementById("newBotBtn").addEventListener("click", function () {
-    document.getElementById("tenantCreateSection").scrollIntoView({ behavior: "smooth", block: "start" });
-    document.getElementById("tenantId").focus({ preventScroll: true });
+    document.getElementById("botsListView").style.display = "none";
+    document.getElementById("botsTopbar").style.display = "none";
+    document.getElementById("tenantCreateSection").style.display = "block";
+    window.scrollTo(0, 0);
+  });
+  document.getElementById("closeCreateBtn").addEventListener("click", showBotsList);
+
+  var redrawFlow = null;
+  function showPane(name) {
+    document.querySelectorAll("#detailTabs button").forEach(function (b) {
+      b.setAttribute("aria-selected", String(b.dataset.pane === name));
+    });
+    document.querySelectorAll("#tenantDetail .pane").forEach(function (p) { p.hidden = p.id !== "pane-" + name; });
+    if (name === "resumen" && redrawFlow) redrawFlow();
+  }
+  document.querySelectorAll("#detailTabs button").forEach(function (b) {
+    b.addEventListener("click", function () { showPane(b.dataset.pane); });
   });
 
   // Agencia (onboarding de clientes, 12 giros): íconos genéricos propios
@@ -1532,6 +1530,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   }
 
   function openTenantDetail(tenantId) {
+    if (tenantId !== currentDetailTenantId) showPane("resumen");
     currentDetailTenantId = tenantId;
     return api("/tenants/" + tenantId).then(function (data) {
       var t = data.tenant;
@@ -1646,6 +1645,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       document.getElementById("settingsError").textContent = "";
       document.getElementById("settingsError").className = "";
 
+      document.getElementById("tenantCreateSection").style.display = "none";
       document.getElementById("botsListView").style.display = "none";
       document.getElementById("botsTopbar").style.display = "none";
       document.getElementById("tenantDetail").style.display = "block";
@@ -1784,6 +1784,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     mainRow.innerHTML = "";
     resourceRow.innerHTML = "";
     svg.innerHTML = "";
+    redrawFlow = null;
 
     api("/tenants/" + tenantId + "/flow").then(function (f) {
       var channelLabel = f.channels.length ? f.channels.map(function (c) { return c.channel; }).join(", ") : "sin canal";
@@ -1831,11 +1832,16 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         { from: agenteNode, to: respuestaNode, direction: "horizontal", style: "solid" },
       ];
       resourceNodes.forEach(function (n) { connections.push({ from: agenteNode, to: n, direction: "vertical", style: "dashed" }); });
-      drawFlowConnectors(canvas, svg, connections);
-      // Con muchas herramientas el lienzo es más ancho que la pantalla: el
-      // Agente queda al centro.
-      var scroller = document.getElementById("flowScroll");
-      scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2;
+      // Con la pestaña oculta no hay medidas: se dibuja al mostrarla.
+      redrawFlow = function () {
+        if (!canvas.offsetParent) return;
+        drawFlowConnectors(canvas, svg, connections);
+        // Con muchas herramientas el lienzo es más ancho que la pantalla: el
+        // Agente queda al centro.
+        var scroller = document.getElementById("flowScroll");
+        scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2;
+      };
+      redrawFlow();
     }).catch(function (err) {
       mainRow.innerHTML = "";
       var errEl = document.createElement("p");
@@ -1846,9 +1852,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   }
 
   window.addEventListener("resize", function () {
-    if (currentDetailTenantId && document.getElementById("tenantDetail").style.display !== "none") {
-      loadFlow(currentDetailTenantId);
-    }
+    if (redrawFlow) redrawFlow();
   });
 
   function loadCalendarStatus(tenantId) {
@@ -2233,6 +2237,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         // Onboarding: aterriza directo en el detalle del cliente nuevo —
         // los siguientes pasos (Conectores, KB) viven ahí, no en esta vista.
         openTenantDetail(newTenantId).then(function () {
+          showPane("conectores");
           var channelMsg = document.getElementById("channelError");
           if (channelMsg) {
             channelMsg.className = "success-msg";
@@ -2252,13 +2257,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   // a ChannelProvider.sendMessage, y un routeKey — Page ID o Instagram
   // Business Account ID — que solo sirve para resolver el tenant cuando
   // llega un evento al webhook COMPARTIDO de Meta, ver src/index.ts).
-  var CHANNEL_ICONS = {
-    telegram: '<svg viewBox="0 0 24 24" fill="#26A5E4" xmlns="http://www.w3.org/2000/svg"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>',
-    web: '<svg viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
-    facebook: '<svg viewBox="0 0 24 24" fill="#1877F2" xmlns="http://www.w3.org/2000/svg"><path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/></svg>',
-    instagram: '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="radIgGrad" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FFDC80"/><stop offset="25%" stop-color="#FCAF45"/><stop offset="50%" stop-color="#E1306C"/><stop offset="75%" stop-color="#C13584"/><stop offset="100%" stop-color="#5851DB"/></linearGradient></defs><path fill="url(#radIgGrad)" d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></svg>',
-    whatsapp: '<svg viewBox="0 0 24 24" fill="#25D366" xmlns="http://www.w3.org/2000/svg"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>'
-  };
+  var CHANNEL_ICONS = window.RadIcons;
 
   var CHANNEL_CONFIG = {
     telegram: {

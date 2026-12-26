@@ -34,14 +34,13 @@ import { createKbDocument, deleteKbDocument, listKbDocuments, reindexAllKbDocume
 import { normalizeToUtcISOString, utcToLocalDateTimeString } from "../calendar/timezone";
 import { getChannelExternalId, getTenantSettings, getVerticalIdForTenant } from "../tenants";
 import { getVerticalTemplate } from "../verticals/registry";
-import { verifyPassword } from "../passwords";
+import { buildGoogleLoginUrl, createLoginState } from "../admin/googleLogin";
 import {
   clearAlertChatId,
   getAppointmentsForCurrentMonth,
   getHealthStatus,
   getOrCreateAlertSettings,
   getPastAppointments,
-  getTenantUserByEmail,
   getTodayStats,
   getUniqueClients,
   getUpcomingAppointments,
@@ -55,7 +54,7 @@ import {
   setStaffMembers,
 } from "./repository";
 import { channelApp } from "./channelRoutes";
-import { createSessionToken, verifySessionToken } from "./session";
+import { verifySessionToken } from "./session";
 
 interface Env {
   DB: D1Database;
@@ -73,17 +72,11 @@ interface Env {
 // URL — es la garantía de que un cliente jamás puede ver datos de otro.
 export const clientApp = new Hono<{ Bindings: Env; Variables: { tenantId: string } }>();
 
-clientApp.post("/login", async (c) => {
-  const body = await c.req.json<{ email?: string; password?: string }>();
-  if (!body.email || !body.password) {
-    return c.json({ error: "email y password son requeridos" }, 400);
-  }
-  const user = await getTenantUserByEmail(c.env.DB, body.email);
-  if (!user || !(await verifyPassword(body.password, user.passwordHash))) {
-    return c.json({ error: "Credenciales inválidas" }, 401);
-  }
-  const token = await createSessionToken(c.env.CLIENT_SESSION_SECRET, user.tenantId, user.id);
-  return c.json({ token, tenantId: user.tenantId });
+// El dueño del negocio entra con Google (ver admin/googleLogin.ts). Público,
+// antes del middleware de sesión de abajo.
+clientApp.get("/google/start", async (c) => {
+  const redirectUri = `${new URL(c.req.url).origin}/oauth/google/callback`;
+  return c.redirect(buildGoogleLoginUrl(c.env.GOOGLE_OAUTH_CLIENT_ID, redirectUri, await createLoginState(c.env.ADMIN_SESSION_SECRET, "console")));
 });
 
 clientApp.use("*", async (c, next) => {

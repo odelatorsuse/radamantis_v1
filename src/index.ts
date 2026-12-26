@@ -29,6 +29,7 @@ import { answerTelegramCallback, downloadTelegramFile, extractIncomingMessage, s
 import { getTenantSettings, resolveTenant } from "./tenants";
 import { connectApp } from "./connectLink";
 import { verifyOAuthState } from "./session";
+import { cancelledLoginLocation, completeGoogleLogin, readLoginState } from "./admin/googleLogin";
 import { WIDGET_JS, widgetApp } from "./widget";
 
 interface Env {
@@ -42,6 +43,7 @@ interface Env {
   GOOGLE_OAUTH_CLIENT_SECRET: string;
   CLIENT_SESSION_SECRET: string;
   ADMIN_SESSION_SECRET: string;
+  ADMIN_OWNER_EMAIL?: string;
 }
 
 const app = new Hono<{ Bindings: Env }>();
@@ -117,6 +119,13 @@ app.get("/oauth/google/callback", async (c) => {
   const code = c.req.query("code");
   const state = c.req.query("state");
   const error = c.req.query("error");
+
+  // Mismo regreso para entrar con Google a /admin o /console: lo distingue el state.
+  const loginTarget = state ? await readLoginState(c.env.ADMIN_SESSION_SECRET, state) : null;
+  if (loginTarget) {
+    if (error || !code) return c.redirect(cancelledLoginLocation(loginTarget));
+    return c.redirect(await completeGoogleLogin(c.env, loginTarget, new URL(c.req.url).origin, code));
+  }
 
   if (error) {
     return c.html(`<p>Autorización cancelada o rechazada: ${escapeHtml(error)}. Puedes cerrar esta pestaña.</p>`);

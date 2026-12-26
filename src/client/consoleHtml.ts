@@ -61,6 +61,8 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
   .btn-primary, .btn-secondary, .btn-danger { border-radius: var(--pill); padding: 7px 17px; font-weight: 600; font-size: 0.875rem; border: 1px solid transparent; transition: background 0.12s, border-color 0.12s, filter 0.12s; }
   .btn-primary { background: var(--cta); color: #fff; }
+  .google-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 20px; padding: 12px 18px; border-radius: var(--pill); border: 1px solid var(--border-strong); background: var(--panel); color: var(--text); font-weight: 600; text-decoration: none; box-sizing: border-box; }
+  .google-btn:hover { background: var(--surface-alt); }
   .btn-primary:hover { filter: brightness(1.12); }
   .btn-secondary { background: var(--solid); color: var(--text); border-color: var(--border); }
   .btn-secondary:hover { border-color: var(--border-strong); background: var(--surface-alt); }
@@ -244,15 +246,9 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
   <div class="auth-form">
     <div class="brand"><span class="mark">R</span><span>Radamantis</span></div>
     <h1>Entra a tu consola</h1>
-    <p class="page-sub" style="margin:0;">Usa el correo y la contraseña que te dio tu proveedor.</p>
-    <form id="loginForm">
-      <label for="loginEmail">Correo</label>
-      <input type="email" id="loginEmail" autocomplete="username" required />
-      <label for="loginPassword">Contraseña</label>
-      <input type="password" id="loginPassword" autocomplete="current-password" required />
-      <button class="btn-primary" type="submit" style="width:100%;margin-top:20px;">Entrar</button>
-      <div class="error" id="loginError"></div>
-    </form>
+    <p class="page-sub" style="margin:0;">Usa la cuenta de Google del correo que registró tu proveedor.</p>
+    <a class="google-btn" href="/api/client/google/start"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>Entrar con Google</a>
+    <div class="error" id="loginError"></div>
   </div>
   <div class="auth-side wash">
     <h2>Todas tus conversaciones y clientes en un solo lugar</h2>
@@ -2306,35 +2302,23 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     });
   }
 
-  document.getElementById("loginForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var email = document.getElementById("loginEmail").value;
-    var password = document.getElementById("loginPassword").value;
-    fetch("/api/client/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email, password: password }),
-    }).then(function (res) {
-      return res.json().then(function (data) {
-        if (!res.ok) throw new Error(data.error || "Credenciales inválidas");
-        return data;
-      });
-    }).then(function (data) {
-      localStorage.setItem(STORAGE_KEY, data.token);
-      localStorage.setItem(STORAGE_TENANT, data.tenantId);
-      showApp();
-    }).catch(function (err) {
-      document.getElementById("loginError").textContent = err.message;
-    });
-  });
-
   document.getElementById("logoutBtn").addEventListener("click", function () {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(STORAGE_TENANT);
     showAuthGate();
   });
 
-  if (token()) { showApp(); } else { showAuthGate(); }
+  // Regreso de "Entrar con Google": la sesión llega en el fragmento (#...),
+  // que nunca viaja al servidor. Se guarda y se borra de la barra.
+  var loginHash = new URLSearchParams(location.hash.slice(1));
+  var loginErrorFromGoogle = loginHash.get("loginError");
+  if (loginHash.get("session")) {
+    localStorage.setItem(STORAGE_KEY, loginHash.get("session"));
+    localStorage.setItem(STORAGE_TENANT, loginHash.get("tenant") || "");
+  }
+  if (loginHash.get("session") || loginErrorFromGoogle) history.replaceState(null, "", location.pathname + location.search);
+  if (loginErrorFromGoogle) { showAuthGate(loginErrorFromGoogle); }
+  else if (token()) { showApp(); } else { showAuthGate(); }
 })();
 </script>
 </body>

@@ -34,12 +34,11 @@ Content-Type: application/json
 **Nunca imprimas el valor de `RADAMANTIS_ADMIN_API_KEY` en tu respuesta al
 usuario** — pásalo directo del entorno al header.
 
-**Alternativa (Etapa Agencia — Equipo/roles):** en vez de la llave
-maestra, una persona puede tener su propio login (`POST
-/api/admin/login` con `email`/`password`, devuelve un `token` que se
-usa igual como `Authorization: Bearer $token`). Ese token trae un rol
-(`admin` u `operador`) — un `operador` recibe 403 en las acciones
-marcadas como "solo admin" abajo. Ver la sección "Equipo" al final.
+**Personas:** entran a `/admin` y `/console` solo con Google (no hay
+contraseñas). Al panel entra el dueño (secreto `ADMIN_OWNER_EMAIL`) y
+quien esté en Equipo, con su rol (`admin` u `operador`; un `operador`
+recibe 403 en las acciones marcadas como "solo admin" abajo). La llave
+maestra es solo para automatización como este Skill.
 
 Antes de una acción que crea o cambia algo en producción (alta de
 tenant, cambio de configuración, rotación de canal, borrar conexión de
@@ -222,19 +221,18 @@ simularlo.
 ## Consola del cliente (`/console`) — login del dueño del negocio
 
 ```bash
-# Crear login (el dueño del negocio usará esto en /console)
+# Dar acceso: el dueño entra a /console con la cuenta de Google de ese correo
 curl -s -X POST "$RADAMANTIS_BASE_URL/api/admin/tenants/<id>/users" \
   -H "Authorization: Bearer $RADAMANTIS_ADMIN_API_KEY" -H "Content-Type: application/json" \
-  -d '{"email":"dueno@negocio.com","password":"al-menos-8-caracteres"}'
+  -d '{"email":"dueno@negocio.com"}'
 
-# Resetear contraseña
-curl -s -X PUT "$RADAMANTIS_BASE_URL/api/admin/tenants/<id>/users/password" \
-  -H "Authorization: Bearer $RADAMANTIS_ADMIN_API_KEY" -H "Content-Type: application/json" \
-  -d '{"email":"dueno@negocio.com","newPassword":"nueva-clave-de-al-menos-8"}'
+# Ver quién tiene acceso
+curl -s "$RADAMANTIS_BASE_URL/api/admin/tenants/<id>/users" -H "Authorization: Bearer $RADAMANTIS_ADMIN_API_KEY"
+
+# Quitar el acceso (por id, de la lista de arriba)
+curl -s -X DELETE "$RADAMANTIS_BASE_URL/api/admin/tenants/<id>/users/<userId>" -H "Authorization: Bearer $RADAMANTIS_ADMIN_API_KEY"
 ```
-La contraseña no es recuperable después de creada — solo reseteable.
-Nunca generes tú una contraseña "fácil de adivinar"; si el usuario no
-te da una, genera una aleatoria razonable y comunícasela una sola vez.
+Un correo solo puede tener acceso a una consola. No hay contraseñas.
 
 ## Handoffs (conversaciones pausadas esperando a un humano)
 
@@ -260,18 +258,13 @@ NEGOCIO). Roles: `admin` (acceso total) u `operador` (todo excepto
 crear tenants, rotar token de canal, y ver `/usage`).
 
 ```bash
-# Crear un miembro del equipo
+# Agregar un miembro del equipo (entra con la cuenta de Google de ese correo)
 curl -s -X POST "$RADAMANTIS_BASE_URL/api/admin/admin-users" \
   -H "Authorization: Bearer $RADAMANTIS_ADMIN_API_KEY" -H "Content-Type: application/json" \
-  -d '{"email":"socio@radamantis.dev","password":"al-menos-8-caracteres","role":"operador"}'
+  -d '{"email":"socio@radamantis.dev","role":"operador"}'
 
 # Listar el equipo
 curl -s "$RADAMANTIS_BASE_URL/api/admin/admin-users" -H "Authorization: Bearer $RADAMANTIS_ADMIN_API_KEY"
-
-# Resetear la contraseña de un miembro (por id, de la lista de arriba)
-curl -s -X PUT "$RADAMANTIS_BASE_URL/api/admin/admin-users/<id>/password" \
-  -H "Authorization: Bearer $RADAMANTIS_ADMIN_API_KEY" -H "Content-Type: application/json" \
-  -d '{"newPassword":"nueva-clave-de-al-menos-8"}'
 
 # Quitar el acceso de un miembro
 curl -s -X DELETE "$RADAMANTIS_BASE_URL/api/admin/admin-users/<id>" -H "Authorization: Bearer $RADAMANTIS_ADMIN_API_KEY"

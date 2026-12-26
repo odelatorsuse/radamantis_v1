@@ -1,8 +1,9 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import type { AdminRole } from "./session";
 import { createOAuthState } from "../session";
-import { createAdminSessionToken, verifyAdminSessionToken } from "./session";
-import { createAdminUser, deleteAdminUser, getAdminUserByEmail, listAdminUsers, setAdminUserPassword } from "./team";
+import { verifyAdminSessionToken } from "./session";
+import { buildGoogleLoginUrl, createLoginState } from "./googleLogin";
+import { createAdminUser, deleteAdminUser, listAdminUsers } from "./team";
 import { DEFAULT_BUSINESS_HOURS, type WeeklyBusinessHours } from "../calendar/businessHours";
 import { buildGoogleAuthUrl } from "../calendar/oauth";
 import { deleteCalendarConnection, getCalendarConnection } from "../calendar/repository";
@@ -12,10 +13,9 @@ import { buildWhatsAppExternalId } from "../channels/whatsapp";
 import { getPlatformSettings, upsertPlatformSettings } from "../platformSettings";
 import { fetchCloudflareUsageThisMonth } from "../cloudflareAnalytics";
 import { estimateCloudflareCostUsd } from "../cloudflareCosts";
-import { createTenantUser, getTenantUserByEmail, listTenantUsers, setStaffMembers, setTenantUserPassword } from "../client/repository";
+import { createTenantUser, deleteTenantUser, getTenantUserByEmail, listTenantUsers, setStaffMembers } from "../client/repository";
 import { createImpersonationToken } from "../client/session";
 import { createConnectLink } from "../connectLink";
-import { hashPassword, verifyPassword } from "../passwords";
 import { runColdLeadSweep } from "../coldLeads";
 import { runAutoResumeSweep } from "../handoffAutoResume";
 import { runDailyReportSweep } from "../dailyReport";
@@ -50,6 +50,7 @@ interface Env {
   AGENT: DurableObjectNamespace;
   ADMIN_API_KEY: string;
   ADMIN_SESSION_SECRET: string;
+  ADMIN_OWNER_EMAIL?: string;
   CLIENT_SESSION_SECRET: string;
   OPENAI_API_KEY: string;
   TELEGRAM_WEBHOOK_SECRET: string;
@@ -71,25 +72,17 @@ type Variables = { role: AdminRole; actor: string };
 
 export const adminApp = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-// Etapa Agencia (Equipo/roles): login propio por persona, alternativa al
-// ADMIN_API_KEY compartido. Público — antes del middleware de auth de abajo,
-// mismo patrón que /api/client/login.
-adminApp.post("/login", async (c) => {
-  const body = await c.req.json<{ email?: string; password?: string }>();
-  if (!body.email || !body.password) {
-    return c.json({ error: "email y password son requeridos" }, 400);
-  }
-  const user = await getAdminUserByEmail(c.env.DB, body.email);
-  if (!user || !(await verifyPassword(body.password, user.passwordHash))) {
-    return c.json({ error: "Credenciales inválidas" }, 401);
-  }
-  const token = await createAdminSessionToken(c.env.ADMIN_SESSION_SECRET, user.id, user.email, user.role);
-  return c.json({ token, email: user.email, role: user.role });
+// Las personas entran con Google (ver ./googleLogin.ts): este inicio es
+// público, antes del middleware de auth de abajo. Google regresa a
+// /oauth/google/callback (src/index.ts), que entrega la sesión al panel.
+adminApp.get("/google/start", async (c) => {
+  const redirectUri = `${new URL(c.req.url).origin}/oauth/google/callback`;
+  return c.redirect(buildGoogleLoginUrl(c.env.GOOGLE_OAUTH_CLIENT_ID, redirectUri, await createLoginState(c.env.ADMIN_SESSION_SECRET, "admin")));
 });
 
 // D10: dos formas válidas de entrar — la llave maestra compartida
 // (ADMIN_API_KEY, para automatización/el Skill de Claude, acceso total
-// siempre) o una sesión de persona con rol (admin/operador, ver ./team.ts).
+// siempre) o una sesión de persona con rol (admin/operador), abierta con Google.
 // Nunca Basic Auth.
 adminApp.use("*", async (c, next) => {
   const auth = c.req.header("Authorization");
@@ -590,47 +583,32 @@ adminApp.get("/tenants/:id/users", async (c) => {
   return c.json({ users });
 });
 
-// Etapa 10 (consola del cliente, D10): Oscar crea el login del cliente al
-// dar de alta el tenant (o después). Usuario/contraseña, no API key —
-// decisión explícita de Oscar (más familiar para un dueño de negocio no
-// técnico que un token).
+// Acceso a /console: el equipo agrega el correo del cliente y ese cliente
+// entra con la cuenta de Google de ese correo (ver ./googleLogin.ts). Sin
+// contraseñas: password_hash queda vacío y nada lo usa.
 adminApp.post("/tenants/:id/users", async (c) => {
   const tenantId = c.req.param("id");
-  const body = await c.req.json<{ email?: string; password?: string }>();
-  if (!body.email || !body.password) {
-    return c.json({ error: "email y password son requeridos" }, 400);
-  }
-  if (body.password.length < 8) {
-    return c.json({ error: "La contraseña debe tener al menos 8 caracteres" }, 400);
+  const body = await c.req.json<{ email?: string }>();
+  const email = body.email?.trim().toLowerCase();
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return c.json({ error: "Escribe un correo válido" }, 400);
   }
   const tenant = await getTenantDetail(c.env.DB, tenantId);
   if (!tenant) return c.json({ error: "Tenant no encontrado" }, 404);
-
-  const passwordHash = await hashPassword(body.password);
-  try {
-    await createTenantUser(c.env.DB, tenantId, body.email, passwordHash);
-  } catch (err) {
-    return c.json({ error: `No se pudo crear el usuario (¿email ya usado?): ${(err as Error).message}` }, 409);
+  if (await getTenantUserByEmail(c.env.DB, email)) {
+    return c.json({ error: "Ese correo ya tiene acceso a una consola" }, 409);
   }
-  await logAdminAction(c.env.DB, { tenantId, actor: c.get("actor"), action: "create_client_user", details: { email: body.email } });
+  await createTenantUser(c.env.DB, tenantId, email, "");
+  await logAdminAction(c.env.DB, { tenantId, actor: c.get("actor"), action: "create_client_user", details: { email } });
   return c.json({ ok: true }, 201);
 });
 
-adminApp.put("/tenants/:id/users/password", async (c) => {
+adminApp.delete("/tenants/:id/users/:userId", async (c) => {
   const tenantId = c.req.param("id");
-  const body = await c.req.json<{ email?: string; newPassword?: string }>();
-  if (!body.email || !body.newPassword) {
-    return c.json({ error: "email y newPassword son requeridos" }, 400);
-  }
-  if (body.newPassword.length < 8) {
-    return c.json({ error: "La contraseña debe tener al menos 8 caracteres" }, 400);
-  }
-  const user = await getTenantUserByEmail(c.env.DB, body.email);
-  if (!user || user.tenantId !== tenantId) {
-    return c.json({ error: "Usuario no encontrado para este tenant" }, 404);
-  }
-  await setTenantUserPassword(c.env.DB, user.id, await hashPassword(body.newPassword));
-  await logAdminAction(c.env.DB, { tenantId, actor: c.get("actor"), action: "reset_client_user_password", details: { email: body.email } });
+  const userId = Number(c.req.param("userId"));
+  const removed = await deleteTenantUser(c.env.DB, tenantId, userId);
+  if (!removed) return c.json({ error: "Usuario no encontrado para este tenant" }, 404);
+  await logAdminAction(c.env.DB, { tenantId, actor: c.get("actor"), action: "delete_client_user", details: { userId } });
   return c.json({ ok: true });
 });
 
@@ -694,41 +672,29 @@ adminApp.post("/tenants/:id/connect-link", async (c) => {
 // para el DUEÑO DEL NEGOCIO, no para el equipo de Radamantis). Solo rol
 // admin puede crear/editar/borrar miembros — un operador jamás debe poder
 // otorgarse a sí mismo (u a otros) más acceso del que tiene.
+// Cada miembro entra con la cuenta de Google de ese correo: ya no hay
+// contraseñas de panel (password_hash queda vacío y nada lo usa).
 adminApp.post("/admin-users", requireAdmin, async (c) => {
-  const body = await c.req.json<{ email?: string; password?: string; role?: string }>();
-  if (!body.email || !body.password || !body.role) {
-    return c.json({ error: "email, password y role son requeridos" }, 400);
+  const body = await c.req.json<{ email?: string; role?: string }>();
+  const email = body.email?.trim().toLowerCase();
+  if (!email || !body.role) {
+    return c.json({ error: "email y role son requeridos" }, 400);
   }
   if (body.role !== "admin" && body.role !== "operador") {
     return c.json({ error: "role debe ser 'admin' u 'operador'" }, 400);
   }
-  if (body.password.length < 8) {
-    return c.json({ error: "La contraseña debe tener al menos 8 caracteres" }, 400);
-  }
-  const passwordHash = await hashPassword(body.password);
   try {
-    await createAdminUser(c.env.DB, body.email, passwordHash, body.role);
+    await createAdminUser(c.env.DB, email, "", body.role);
   } catch (err) {
     return c.json({ error: `No se pudo crear el usuario (¿email ya usado?): ${(err as Error).message}` }, 409);
   }
-  await logAdminAction(c.env.DB, { tenantId: null, actor: c.get("actor"), action: "create_admin_user", details: { email: body.email, role: body.role } });
+  await logAdminAction(c.env.DB, { tenantId: null, actor: c.get("actor"), action: "create_admin_user", details: { email, role: body.role } });
   return c.json({ ok: true }, 201);
 });
 
 adminApp.get("/admin-users", requireAdmin, async (c) => {
   const users = await listAdminUsers(c.env.DB);
   return c.json({ users });
-});
-
-adminApp.put("/admin-users/:id/password", requireAdmin, async (c) => {
-  const id = Number(c.req.param("id"));
-  const body = await c.req.json<{ newPassword?: string }>();
-  if (!body.newPassword || body.newPassword.length < 8) {
-    return c.json({ error: "newPassword es requerido (mínimo 8 caracteres)" }, 400);
-  }
-  await setAdminUserPassword(c.env.DB, id, await hashPassword(body.newPassword));
-  await logAdminAction(c.env.DB, { tenantId: null, actor: c.get("actor"), action: "reset_admin_user_password", details: { id } });
-  return c.json({ ok: true });
 });
 
 adminApp.delete("/admin-users/:id", requireAdmin, async (c) => {

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adminApp } from "../src/admin/routes";
-import { hashPassword } from "../src/passwords";
 import { verifyOAuthState } from "../src/session";
+import { createAdminSessionToken } from "../src/admin/session";
+import { readLoginState } from "../src/admin/googleLogin";
 
 vi.mock("../src/rag/embeddings", () => ({
   embedText: vi.fn().mockResolvedValue({ embedding: [0.1, 0.2, 0.3], totalTokens: 5 }),
@@ -642,60 +643,21 @@ describe("adminApp KB ingestion (Etapa 9)", () => {
   });
 });
 
-describe("POST /login (Etapa Agencia — Equipo/roles)", () => {
-  it("400 si faltan email/password", async () => {
-    const res = await adminApp.request("/login", { method: "POST", body: JSON.stringify({}) }, mockEnv());
-    expect(res.status).toBe(400);
-  });
-
-  it("401 si el usuario no existe", async () => {
-    const res = await adminApp.request(
-      "/login",
-      { method: "POST", body: JSON.stringify({ email: "nadie@nada.com", password: "x" }) },
-      mockEnv(),
-    );
-    expect(res.status).toBe(401);
-  });
-
-  it("401 si la contraseña es incorrecta", async () => {
-    const hash = await hashPassword("correcta");
-    const env = mockEnv();
-    (env.__first as ReturnType<typeof vi.fn>).mockResolvedValue({ id: 1, email: "a@b.com", password_hash: hash, role: "operador" });
-    const res = await adminApp.request(
-      "/login",
-      { method: "POST", body: JSON.stringify({ email: "a@b.com", password: "incorrecta" }) },
-      env,
-    );
-    expect(res.status).toBe(401);
-  });
-
-  it("200 con token y role si las credenciales son correctas", async () => {
-    const hash = await hashPassword("correcta");
-    const env = mockEnv();
-    (env.__first as ReturnType<typeof vi.fn>).mockResolvedValue({ id: 1, email: "a@b.com", password_hash: hash, role: "operador" });
-    const res = await adminApp.request(
-      "/login",
-      { method: "POST", body: JSON.stringify({ email: "a@b.com", password: "correcta" }) },
-      env,
-    );
-    expect(res.status).toBe(200);
-    const body = await res.json<{ token: string; role: string }>();
-    expect(body.role).toBe("operador");
-    expect(typeof body.token).toBe("string");
+describe("GET /google/start (entrar con Google)", () => {
+  it("es público y redirige a Google con openid email y un state firmado", async () => {
+    const res = await adminApp.request("https://panel.test/google/start", {}, mockEnv({ GOOGLE_OAUTH_CLIENT_ID: "cid" }));
+    expect(res.status).toBe(302);
+    const url = new URL(res.headers.get("Location")!);
+    expect(url.host).toBe("accounts.google.com");
+    expect(url.searchParams.get("scope")).toBe("openid email");
+    expect(url.searchParams.get("redirect_uri")).toBe("https://panel.test/oauth/google/callback");
+    expect(await readLoginState(SESSION_SECRET, url.searchParams.get("state")!)).toBe("admin");
   });
 });
 
 describe("auth por sesión de equipo + gating por rol (Etapa Agencia)", () => {
-  async function loginAs(env: ReturnType<typeof mockEnv>, role: "admin" | "operador") {
-    const hash = await hashPassword("clave-valida");
-    (env.__first as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 1, email: "persona@x.com", password_hash: hash, role });
-    const res = await adminApp.request(
-      "/login",
-      { method: "POST", body: JSON.stringify({ email: "persona@x.com", password: "clave-valida" }) },
-      env,
-    );
-    const body = await res.json<{ token: string }>();
-    return body.token;
+  async function loginAs(_env: ReturnType<typeof mockEnv>, role: "admin" | "operador") {
+    return createAdminSessionToken(SESSION_SECRET, 1, "persona@x.com", role);
   }
 
   it("un token de sesión válido da acceso a rutas normales (GET /tenants)", async () => {
@@ -774,6 +736,28 @@ describe("auth por sesión de equipo + gating por rol (Etapa Agencia)", () => {
   });
 });
 
+describe("acceso a /console por correo", () => {
+  const auth = { Authorization: "Bearer test-admin-key", "Content-Type": "application/json" };
+
+  it("POST /tenants/:id/users solo pide el correo y lo guarda en minúsculas sin contraseña", async () => {
+    const env = mockEnv();
+    (env.__first as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: "vet-ch", name: "Vet", vertical_id: "veterinaria", created_at: "x" }).mockResolvedValueOnce(null);
+    const res = await adminApp.request("/tenants/vet-ch/users", { method: "POST", headers: auth, body: JSON.stringify({ email: " Duena@Negocio.com " }) }, env);
+    expect(res.status).toBe(201);
+    expect(env.__bind).toHaveBeenCalledWith("vet-ch", "duena@negocio.com", "");
+  });
+
+  it("rechaza un correo inválido", async () => {
+    const res = await adminApp.request("/tenants/vet-ch/users", { method: "POST", headers: auth, body: JSON.stringify({ email: "no-es-correo" }) }, mockEnv());
+    expect(res.status).toBe(400);
+  });
+
+  it("ya no existe restablecer contraseña", async () => {
+    const res = await adminApp.request("/tenants/vet-ch/users/password", { method: "PUT", headers: auth, body: JSON.stringify({ email: "a@b.com", newPassword: "x" }) }, mockEnv());
+    expect(res.status).toBe(404);
+  });
+});
+
 describe("gestión de equipo /admin-users (Etapa Agencia)", () => {
   it("rechaza sin auth (401)", async () => {
     const res = await adminApp.request("/admin-users", {}, mockEnv());
@@ -786,7 +770,7 @@ describe("gestión de equipo /admin-users (Etapa Agencia)", () => {
       {
         method: "POST",
         headers: { Authorization: "Bearer test-admin-key", "Content-Type": "application/json" },
-        body: JSON.stringify({ email: "socio@radamantis.dev", password: "clave-de-8-o-mas", role: "admin" }),
+        body: JSON.stringify({ email: "socio@radamantis.dev", role: "admin" }),
       },
       mockEnv(),
     );

@@ -14,8 +14,8 @@ export interface TenantUser {
 
 export async function getTenantUserByEmail(db: D1Database, email: string): Promise<TenantUser | null> {
   const row = await db
-    .prepare("SELECT id, tenant_id, email, password_hash FROM tenant_users WHERE email = ?")
-    .bind(email)
+    .prepare("SELECT id, tenant_id, email, password_hash FROM tenant_users WHERE lower(email) = ?")
+    .bind(email.trim().toLowerCase())
     .first<{ id: number; tenant_id: string; email: string; password_hash: string }>();
   if (!row) return null;
   return { id: row.id, tenantId: row.tenant_id, email: row.email, passwordHash: row.password_hash };
@@ -28,8 +28,9 @@ export async function createTenantUser(db: D1Database, tenantId: string, email: 
     .run();
 }
 
-export async function setTenantUserPassword(db: D1Database, userId: number, passwordHash: string): Promise<void> {
-  await db.prepare("UPDATE tenant_users SET password_hash = ? WHERE id = ?").bind(passwordHash, userId).run();
+export async function deleteTenantUser(db: D1Database, tenantId: string, userId: number): Promise<boolean> {
+  const result = await db.prepare("DELETE FROM tenant_users WHERE id = ? AND tenant_id = ?").bind(userId, tenantId).run();
+  return (result.meta?.changes ?? 0) > 0;
 }
 
 export interface TenantUserSummary {

@@ -14,7 +14,7 @@ import {
   listConversations,
   listTenantUsers,
   setAlertChatId,
-  setTenantUserPassword,
+  deleteTenantUser,
 } from "../src/client/repository";
 
 function mockDb(firstResult: unknown = null, allResults: unknown[] = []) {
@@ -38,7 +38,7 @@ describe("getTenantUserByEmail", () => {
   });
 });
 
-describe("createTenantUser / setTenantUserPassword", () => {
+describe("createTenantUser / deleteTenantUser", () => {
   it("inserta con tenant_id, email y password_hash", async () => {
     const { db, prepare, bind } = mockDb();
     await createTenantUser(db, "vet-ch", "a@b.com", "hash");
@@ -46,11 +46,14 @@ describe("createTenantUser / setTenantUserPassword", () => {
     expect(bind).toHaveBeenCalledWith("vet-ch", "a@b.com", "hash");
   });
 
-  it("actualiza password_hash por id", async () => {
-    const { db, prepare, bind } = mockDb();
-    await setTenantUserPassword(db, 7, "nuevo-hash");
-    expect(prepare).toHaveBeenCalledWith(expect.stringContaining("UPDATE tenant_users SET password_hash"));
-    expect(bind).toHaveBeenCalledWith("nuevo-hash", 7);
+  it("borra solo dentro del mismo tenant y dice si borró algo", async () => {
+    const { db, prepare, bind, run } = mockDb();
+    run.mockResolvedValue({ success: true, meta: { changes: 1 } });
+    expect(await deleteTenantUser(db, "vet-ch", 7)).toBe(true);
+    expect(prepare).toHaveBeenCalledWith(expect.stringContaining("DELETE FROM tenant_users WHERE id = ? AND tenant_id = ?"));
+    expect(bind).toHaveBeenCalledWith(7, "vet-ch");
+    run.mockResolvedValue({ success: true, meta: { changes: 0 } });
+    expect(await deleteTenantUser(db, "otro", 7)).toBe(false);
   });
 });
 

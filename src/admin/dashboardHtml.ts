@@ -218,6 +218,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
   textarea { width: 100%; min-height: 90px; }
   button { cursor: pointer; padding: 9px 18px; border-radius: var(--pill); transition: filter 150ms ease, box-shadow 150ms ease; }
   button:hover { filter: brightness(1.1); }
+  .google-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 4px; padding: 11px 18px; border-radius: var(--pill); border: 1px solid var(--border-strong); background: var(--panel); color: var(--text); font-weight: 600; text-decoration: none; }
+  .google-btn:hover { background: var(--surface-alt); }
   button:where(:not(.secondary)) { background: var(--cta); border-color: transparent; color: #fff; font-weight: 600; }
   button.secondary { background: var(--glass); color: var(--text); border-color: var(--border); display: inline-flex; align-items: center; gap: 6px; }
   button.secondary:hover { border-color: var(--border-strong); background: var(--surface-alt); filter: none; }
@@ -298,13 +300,10 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     <div class="plan">Admin · Super-admin</div>
   </div>
   <h1 class="page-title">Entra al panel</h1>
-  <form id="loginForm">
-    <label class="field-label" for="loginEmail">Correo</label>
-    <input id="loginEmail" type="email" autocomplete="username" required />
-    <label class="field-label" for="loginPassword">Contraseña</label>
-    <input id="loginPassword" type="password" autocomplete="current-password" required />
-    <button type="submit">Entrar</button>
-  </form>
+  <a id="googleLoginBtn" class="google-btn" href="/api/admin/google/start">
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>
+    Entrar con Google
+  </a>
   <p class="error" id="loginError"></p>
   <details id="keyLogin">
     <summary>Entrar con la llave maestra</summary>
@@ -491,7 +490,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       <div class="pane" id="pane-acceso" role="tabpanel" hidden>
       <h2 class="section-title">Acceso a consola del cliente</h2>
       <div class="panel">
-        <p class="hint">Comparte esta URL con tu cliente junto con su usuario y contraseña — ahí administra su propio negocio (citas, catálogo, KB, etc.).</p>
+        <p class="hint">Comparte esta URL con tu cliente. Entra con la cuenta de Google del correo que agregues abajo; no hay contraseñas.</p>
         <div class="line" style="margin-bottom:14px">
           <input type="text" id="consoleUrlDisplay" readonly style="flex:1;font-family:'Fira Code',monospace;font-size:0.8rem" />
           <button type="button" class="secondary" id="copyConsoleUrlBtn">Copiar URL</button>
@@ -503,29 +502,12 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
           <thead><tr><th>Email</th><th>Desde</th><th></th></tr></thead>
           <tbody></tbody>
         </table>
-        <p class="empty" id="tenantUsersEmpty" style="display:none">Sin usuarios de consola todavía.</p>
+        <p class="empty" id="tenantUsersEmpty" style="display:none">Nadie tiene acceso a esta consola todavía.</p>
 
-        <div id="resetPasswordPanel" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
-          <label class="field-label">Nueva contraseña para <code id="resetPasswordEmail"></code> (mínimo 15 caracteres, generada al azar)</label>
-          <div class="line" style="margin-top:6px">
-            <input type="text" id="resetPasswordValue" readonly style="flex:1;font-family:'Fira Code',monospace" />
-            <button type="button" class="secondary" id="regenerateResetPasswordBtn">Generar otra</button>
-            <button type="button" class="secondary" id="copyResetPasswordBtn">Copiar</button>
-          </div>
-          <div class="line" style="margin-top:8px">
-            <button id="confirmResetPasswordBtn">Guardar nueva contraseña</button>
-            <button class="secondary" id="cancelResetPasswordBtn">Cancelar</button>
-          </div>
-          <p class="error" id="resetPasswordMsg"></p>
-        </div>
-
-        <h3 style="margin-top:18px;font-size:0.95rem">Nuevo usuario</h3>
+        <h3 style="margin-top:18px;font-size:0.95rem">Dar acceso</h3>
         <form id="newTenantUserForm">
-          <input type="email" id="newTenantUserEmail" placeholder="email del dueño del negocio" required style="flex:1" />
-          <input type="text" id="newTenantUserPassword" placeholder="Contraseña (genera una abajo)" readonly required style="flex:1;font-family:'Fira Code',monospace" />
-          <button type="button" class="secondary" id="generateNewUserPasswordBtn">Generar contraseña</button>
-          <button type="button" class="secondary" id="copyNewUserPasswordBtn">Copiar</button>
-          <button type="submit">Crear usuario</button>
+          <input type="email" id="newTenantUserEmail" placeholder="Correo de Google del dueño del negocio" required style="flex:1" />
+          <button type="submit">Dar acceso</button>
         </form>
         <p class="error" id="newTenantUserMsg"></p>
       </div>
@@ -657,7 +639,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         <h1 class="page-title">Equipo</h1>
       </div>
     </div>
-    <p class="hint">Admin = acceso total. Operador = ve todo pero no puede crear tenants, rotar tokens de canal ni ver Uso.</p>
+    <p class="hint">Cada persona entra con la cuenta de Google de su correo. Admin = acceso total. Operador = ve todo pero no puede crear tenants, rotar tokens de canal ni ver Uso.</p>
     <div class="panel">
       <table class="cards" id="teamTable">
         <thead><tr><th>Email</th><th>Rol</th><th>Desde</th><th></th></tr></thead>
@@ -670,7 +652,6 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     <div class="panel">
       <form id="teamForm">
         <input id="teamEmail" type="email" placeholder="Email" required style="flex:1" />
-        <input id="teamPassword" type="password" placeholder="Contraseña (mín. 8 caracteres)" required style="flex:1" />
         <select id="teamRole">
           <option value="operador">Operador</option>
           <option value="admin">Admin</option>
@@ -1666,7 +1647,6 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       document.getElementById("deleteTenantError").textContent = "";
       document.getElementById("consoleUrlDisplay").value = window.location.origin + "/console";
       document.getElementById("viewConsoleError").textContent = "";
-      document.getElementById("resetPasswordPanel").style.display = "none";
       document.getElementById("newTenantUserForm").reset();
       document.getElementById("newTenantUserMsg").textContent = "";
       loadTenantUsers(tenantId);
@@ -1926,14 +1906,8 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       .catch(function (err) { errEl.textContent = err.message; });
   });
 
-  // Agencia ("Acceso a consola del cliente"): antes esto se hacía por curl
-  // (POST /tenants/:id/users, PUT .../password ya existían, sin UI). La
-  // contraseña siempre se genera al azar (nunca la teclea el operador) —
-  // 20 caracteres hex, cómodamente por encima del mínimo de 15 pedido.
-  function generateRandomPassword() {
-    return Array.from(crypto.getRandomValues(new Uint8Array(10))).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
-  }
-
+  // Acceso a la consola del cliente: solo correos; cada quien entra con
+  // la cuenta de Google de ese correo.
   function copyToClipboard(value, btn, label) {
     navigator.clipboard.writeText(value).then(function () {
       var original = btn.textContent;
@@ -1948,14 +1922,19 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       tbody.innerHTML = "";
       data.users.forEach(function (u) {
         var tr = document.createElement("tr");
-        tr.innerHTML = "<td>" + u.email + "</td><td>" + u.createdAt + "</td>";
+        [u.email, u.createdAt].forEach(function (text) { var td = document.createElement("td"); td.textContent = text; tr.appendChild(td); });
         var actionsTd = document.createElement("td");
-        var resetBtn = document.createElement("button");
-        resetBtn.type = "button";
-        resetBtn.className = "secondary";
-        resetBtn.textContent = "Restablecer contraseña";
-        resetBtn.addEventListener("click", function () { openResetPassword(u.email); });
-        actionsTd.appendChild(resetBtn);
+        var removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "secondary";
+        removeBtn.textContent = "Quitar acceso";
+        removeBtn.addEventListener("click", function () {
+          if (!confirm("¿Quitar el acceso de " + u.email + " a esta consola?")) return;
+          api("/tenants/" + tenantId + "/users/" + u.id, { method: "DELETE" })
+            .then(function () { loadTenantUsers(tenantId); })
+            .catch(function (err) { var msgEl = document.getElementById("newTenantUserMsg"); msgEl.className = "error"; msgEl.textContent = err.message; });
+        });
+        actionsTd.appendChild(removeBtn);
         tr.appendChild(actionsTd);
         tbody.appendChild(tr);
       });
@@ -1997,64 +1976,16 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     if (consolePreviewPrevTenant) { localStorage.setItem(CLIENT_STORAGE_TENANT, consolePreviewPrevTenant); } else { localStorage.removeItem(CLIENT_STORAGE_TENANT); }
   });
 
-  document.getElementById("generateNewUserPasswordBtn").addEventListener("click", function () {
-    document.getElementById("newTenantUserPassword").value = generateRandomPassword();
-  });
-
-  document.getElementById("copyNewUserPasswordBtn").addEventListener("click", function () {
-    var value = document.getElementById("newTenantUserPassword").value;
-    if (!value) { document.getElementById("newTenantUserMsg").textContent = "Genera una contraseña primero."; return; }
-    copyToClipboard(value, this, "Copiar");
-  });
-
   document.getElementById("newTenantUserForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var msgEl = document.getElementById("newTenantUserMsg");
-    var password = document.getElementById("newTenantUserPassword").value;
-    if (!password) { msgEl.className = "error"; msgEl.textContent = "Genera una contraseña primero."; return; }
-    var body = { email: document.getElementById("newTenantUserEmail").value, password: password };
+    var body = { email: document.getElementById("newTenantUserEmail").value };
     api("/tenants/" + currentDetailTenantId + "/users", { method: "POST", body: JSON.stringify(body) })
       .then(function () {
         msgEl.className = "success-msg";
-        msgEl.textContent = "Usuario creado. Copia la contraseña de arriba antes de que se pierda — no se vuelve a mostrar.";
+        msgEl.textContent = "Listo. Ya puede entrar a la consola con Google usando ese correo.";
+        document.getElementById("newTenantUserForm").reset();
         loadTenantUsers(currentDetailTenantId);
-      })
-      .catch(function (err) { msgEl.className = "error"; msgEl.textContent = err.message; });
-  });
-
-  var resetPasswordTargetEmail = null;
-
-  function openResetPassword(email) {
-    resetPasswordTargetEmail = email;
-    document.getElementById("resetPasswordEmail").textContent = email;
-    document.getElementById("resetPasswordValue").value = generateRandomPassword();
-    document.getElementById("resetPasswordMsg").textContent = "";
-    document.getElementById("resetPasswordPanel").style.display = "block";
-  }
-
-  document.getElementById("regenerateResetPasswordBtn").addEventListener("click", function () {
-    document.getElementById("resetPasswordValue").value = generateRandomPassword();
-  });
-
-  document.getElementById("copyResetPasswordBtn").addEventListener("click", function () {
-    copyToClipboard(document.getElementById("resetPasswordValue").value, this, "Copiar");
-  });
-
-  document.getElementById("cancelResetPasswordBtn").addEventListener("click", function () {
-    document.getElementById("resetPasswordPanel").style.display = "none";
-    resetPasswordTargetEmail = null;
-  });
-
-  document.getElementById("confirmResetPasswordBtn").addEventListener("click", function () {
-    var msgEl = document.getElementById("resetPasswordMsg");
-    var newPassword = document.getElementById("resetPasswordValue").value;
-    api("/tenants/" + currentDetailTenantId + "/users/password", {
-      method: "PUT",
-      body: JSON.stringify({ email: resetPasswordTargetEmail, newPassword: newPassword }),
-    })
-      .then(function () {
-        msgEl.className = "success-msg";
-        msgEl.textContent = "Contraseña actualizada. Cópiala y compártela con tu cliente — no se vuelve a mostrar.";
       })
       .catch(function (err) { msgEl.className = "error"; msgEl.textContent = err.message; });
   });
@@ -2106,28 +2037,6 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     api("/tenants").then(showApp).catch(function () { showAuthGate("Key inválida."); });
   });
 
-  document.getElementById("loginForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var errEl = document.getElementById("loginError");
-    errEl.textContent = "";
-    fetch("/api/admin/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: document.getElementById("loginEmail").value,
-        password: document.getElementById("loginPassword").value,
-      }),
-    })
-      .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
-      .then(function (result) {
-        if (!result.ok) { errEl.textContent = result.data.error || "Credenciales inválidas."; return; }
-        localStorage.setItem(STORAGE_KEY, result.data.token);
-        localStorage.setItem(STORAGE_ROLE_KEY, result.data.role);
-        showApp();
-      })
-      .catch(function () { errEl.textContent = "No se pudo conectar."; });
-  });
-
   document.getElementById("logoutBtn").addEventListener("click", function () {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(STORAGE_ROLE_KEY);
@@ -2139,7 +2048,6 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     var msgEl = document.getElementById("teamError");
     var body = {
       email: document.getElementById("teamEmail").value,
-      password: document.getElementById("teamPassword").value,
       role: document.getElementById("teamRole").value,
     };
     api("/admin-users", { method: "POST", body: JSON.stringify(body) })
@@ -2505,7 +2413,19 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       .catch(function (err) { msgEl.className = "error"; msgEl.textContent = err.message; });
   });
 
-  if (adminKey()) { api("/tenants").then(showApp).catch(function () { showAuthGate(); }); }
+  // Regreso de "Entrar con Google": la sesión llega en el fragmento (#...),
+  // que nunca viaja al servidor. Se guarda y se borra de la barra.
+  var loginHash = new URLSearchParams(location.hash.slice(1));
+  var loginErrorFromGoogle = loginHash.get("loginError");
+  if (loginHash.get("session")) {
+    localStorage.setItem(STORAGE_KEY, loginHash.get("session"));
+    localStorage.setItem(STORAGE_ROLE_KEY, loginHash.get("role") === "operador" ? "operador" : "admin");
+  }
+  if (loginHash.get("session") || loginErrorFromGoogle) history.replaceState(null, "", location.pathname + location.search);
+  if (loginErrorFromGoogle) {
+    showAuthGate();
+    document.getElementById("loginError").textContent = loginErrorFromGoogle;
+  } else if (adminKey()) { api("/tenants").then(showApp).catch(function () { showAuthGate(); }); }
   else { showAuthGate(); }
 })();
 </script>

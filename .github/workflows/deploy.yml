@@ -32,6 +32,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # Sin este correo nadie entraría al panel con Google: mejor no publicar.
+      - name: Correo del dueño del panel
+        env:
+          ADMIN_OWNER_EMAIL: ${{ secrets.ADMIN_OWNER_EMAIL }}
+        run: |
+          if [ -z "$ADMIN_OWNER_EMAIL" ]; then
+            echo "::error::Falta el secreto ADMIN_OWNER_EMAIL en GitHub (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          echo "✓ configurado"
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -71,6 +81,13 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
         run: npx wrangler deploy
+
+      - name: Guardar el correo del dueño en el Worker
+        if: inputs.accion == 'Publicar'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          ADMIN_OWNER_EMAIL: ${{ secrets.ADMIN_OWNER_EMAIL }}
+        run: printf '%s' "$ADMIN_OWNER_EMAIL" | npx wrangler secret put ADMIN_OWNER_EMAIL
 
       - name: Comprobar que responde
         if: inputs.accion == 'Publicar'

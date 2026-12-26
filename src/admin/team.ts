@@ -20,8 +20,8 @@ export interface AdminUserSummary {
 
 export async function getAdminUserByEmail(db: D1Database, email: string): Promise<AdminUser | null> {
   const row = await db
-    .prepare("SELECT id, email, password_hash, role FROM admin_users WHERE email = ?")
-    .bind(email)
+    .prepare("SELECT id, email, password_hash, role FROM admin_users WHERE lower(email) = ?")
+    .bind(email.trim().toLowerCase())
     .first<{ id: number; email: string; password_hash: string; role: AdminRole }>();
   if (!row) return null;
   return { id: row.id, email: row.email, passwordHash: row.password_hash, role: row.role };
@@ -36,10 +36,6 @@ export async function listAdminUsers(db: D1Database): Promise<AdminUserSummary[]
     .prepare("SELECT id, email, role, created_at FROM admin_users ORDER BY created_at ASC")
     .all<{ id: number; email: string; role: AdminRole; created_at: string }>();
   return results.map((r) => ({ id: r.id, email: r.email, role: r.role, createdAt: r.created_at }));
-}
-
-export async function setAdminUserPassword(db: D1Database, userId: number, passwordHash: string): Promise<void> {
-  await db.prepare("UPDATE admin_users SET password_hash = ? WHERE id = ?").bind(passwordHash, userId).run();
 }
 
 export async function deleteAdminUser(db: D1Database, userId: number): Promise<void> {

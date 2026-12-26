@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createAdminUser, deleteAdminUser, getAdminUserByEmail, listAdminUsers, setAdminUserPassword } from "../src/admin/team";
+import { createAdminUser, deleteAdminUser, getAdminUserByEmail, listAdminUsers } from "../src/admin/team";
 
 function mockDb(firstResult: unknown = null) {
   const run = vi.fn().mockResolvedValue({ success: true });
@@ -38,13 +38,7 @@ describe("listAdminUsers", () => {
   });
 });
 
-describe("setAdminUserPassword / deleteAdminUser", () => {
-  it("actualiza el password_hash por id", async () => {
-    const { db, bind } = mockDb();
-    await setAdminUserPassword(db, 5, "nuevo-hash");
-    expect(bind).toHaveBeenCalledWith("nuevo-hash", 5);
-  });
-
+describe("deleteAdminUser", () => {
   it("borra por id", async () => {
     const { db, bind } = mockDb();
     await deleteAdminUser(db, 5);

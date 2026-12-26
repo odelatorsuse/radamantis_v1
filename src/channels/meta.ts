@@ -81,8 +81,8 @@ export async function subscribePageToApp(pageAccessToken: string): Promise<Webho
 }
 
 // HMAC-SHA256 del body crudo con el App Secret — Meta firma cada POST con
-// X-Hub-Signature-256 (prefijo "sha256="). Usa Web Crypto (mismo patrón que
-// src/passwords.ts), sin dependencias externas.
+// X-Hub-Signature-256 (prefijo "sha256="). Usa Web Crypto, sin dependencias
+// externas.
 export async function verifyMetaSignature(appSecret: string, rawBody: string, signatureHeader: string | undefined | null): Promise<boolean> {
   if (!signatureHeader?.startsWith("sha256=")) return false;
   const expectedHex = signatureHeader.slice("sha256=".length);

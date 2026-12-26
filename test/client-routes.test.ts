@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clientApp } from "../src/client/routes";
-import { hashPassword } from "../src/passwords";
 import { createSessionToken } from "../src/client/session";
+import { readLoginState } from "../src/admin/googleLogin";
 
 vi.mock("../src/rag/embeddings", () => ({
   embedText: vi.fn().mockResolvedValue({ embedding: [0.1, 0.2, 0.3], totalTokens: 5 }),
@@ -58,47 +58,22 @@ function mockEnvForSend(opts: { channelToken?: string | null; alreadyPaused?: bo
   return { DB: db, CLIENT_SESSION_SECRET: SECRET, __run: run };
 }
 
-describe("POST /login", () => {
-  it("400 si faltan email/password", async () => {
-    const res = await clientApp.request("/login", { method: "POST", body: JSON.stringify({}) }, mockEnv());
-    expect(res.status).toBe(400);
+describe("GET /google/start", () => {
+  it("es público y manda a Google con un state de consola", async () => {
+    const res = await clientApp.request(
+      "https://panel.test/google/start",
+      {},
+      mockEnv({ GOOGLE_OAUTH_CLIENT_ID: "cid", ADMIN_SESSION_SECRET: "admin-secret" }),
+    );
+    expect(res.status).toBe(302);
+    const url = new URL(res.headers.get("Location")!);
+    expect(url.host).toBe("accounts.google.com");
+    expect(await readLoginState("admin-secret", url.searchParams.get("state")!)).toBe("console");
   });
 
-  it("401 si el usuario no existe", async () => {
-    const env = mockEnv();
-    const res = await clientApp.request(
-      "/login",
-      { method: "POST", body: JSON.stringify({ email: "nadie@nada.com", password: "x" }) },
-      env,
-    );
+  it("ya no existe el login con contraseña", async () => {
+    const res = await clientApp.request("/login", { method: "POST", body: JSON.stringify({ email: "a@b.com", password: "x" }) }, mockEnv());
     expect(res.status).toBe(401);
-  });
-
-  it("401 si la contraseña es incorrecta", async () => {
-    const hash = await hashPassword("correcta");
-    const env = mockEnv();
-    (env.__first as ReturnType<typeof vi.fn>).mockResolvedValue({ id: 1, tenant_id: "vet-ch", email: "a@b.com", password_hash: hash });
-    const res = await clientApp.request(
-      "/login",
-      { method: "POST", body: JSON.stringify({ email: "a@b.com", password: "incorrecta" }) },
-      env,
-    );
-    expect(res.status).toBe(401);
-  });
-
-  it("200 con token si las credenciales son correctas", async () => {
-    const hash = await hashPassword("correcta");
-    const env = mockEnv();
-    (env.__first as ReturnType<typeof vi.fn>).mockResolvedValue({ id: 1, tenant_id: "vet-ch", email: "a@b.com", password_hash: hash });
-    const res = await clientApp.request(
-      "/login",
-      { method: "POST", body: JSON.stringify({ email: "a@b.com", password: "correcta" }) },
-      env,
-    );
-    expect(res.status).toBe(200);
-    const body = await res.json<{ token: string; tenantId: string }>();
-    expect(body.tenantId).toBe("vet-ch");
-    expect(typeof body.token).toBe("string");
   });
 });
 

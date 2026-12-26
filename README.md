@@ -226,7 +226,7 @@ Una cita ya atendida no se vuelve a contactar (`no_show_followup_sent_at` se mar
 
 Superficie separada del panel de super-admin (`/admin`) — cada tenant tiene su propio login en `/console`, con acceso solo a sus propios datos.
 
-**Auth (D10):** usuario/contraseña por tenant, tabla `tenant_users` (migración `0012_tenant_users.sql`). Contraseñas con PBKDF2 vía Web Crypto (`src/client/passwords.ts`, sin dependencia externa tipo bcrypt). Sesión: un token firmado HMAC-SHA256 (`src/client/session.ts`, 7 días de vigencia), no un JWT completo — evita la superficie de ataque de negociar el algoritmo de firma. **Toda ruta de `/api/client/*` obtiene el `tenant_id` del token verificado, nunca de un parámetro de la URL** — es la garantía de que un cliente jamás ve datos de otro tenant.
+**Auth (D10):** entrar con Google (`src/admin/googleLogin.ts`); el correo debe estar en `tenant_users` (migración `0012_tenant_users.sql`), que el equipo agrega desde `/admin`. Sin contraseñas. Sesión: un token firmado HMAC-SHA256 (`src/client/session.ts`, 7 días de vigencia), no un JWT completo — evita la superficie de ataque de negociar el algoritmo de firma. **Toda ruta de `/api/client/*` obtiene el `tenant_id` del token verificado, nunca de un parámetro de la URL** — es la garantía de que un cliente jamás ve datos de otro tenant.
 
 Crear el login de un cliente (lo hace Oscar, al dar de alta el tenant o después):
 ```

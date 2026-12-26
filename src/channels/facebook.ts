@@ -1,4 +1,4 @@
-import { sendMetaMessage, sendMetaPhoto, subscribePageToApp } from "./meta";
+import { checkPageStatus, FACEBOOK_LOGIN, fetchMetaAttachment, META_POLICY, sendMetaButtons, sendMetaMessage, sendMetaPhoto, subscribePageToApp } from "./meta";
 import type { ChannelProvider } from "./provider";
 
 // Agencia (conectores): Facebook Messenger vía la Graph API de Meta.
@@ -9,8 +9,13 @@ import type { ChannelProvider } from "./provider";
 export const facebookChannelProvider: ChannelProvider = {
   channel: "facebook",
   displayName: "Facebook Messenger",
+  policy: META_POLICY,
+  connect: FACEBOOK_LOGIN,
   async sendMessage(externalId, chatId, text) {
     await sendMetaMessage(externalId, chatId, text);
+  },
+  async sendButtons(externalId, chatId, text, buttons) {
+    await sendMetaButtons(externalId, chatId, text, buttons);
   },
   async sendPhoto(externalId, chatId, photoUrl) {
     await sendMetaPhoto(externalId, chatId, photoUrl);
@@ -18,4 +23,6 @@ export const facebookChannelProvider: ChannelProvider = {
   async registerWebhook(_origin, externalId) {
     return subscribePageToApp(externalId);
   },
+  checkStatus: checkPageStatus,
+  fetchMedia: (_externalId, ref) => fetchMetaAttachment(ref),
 };

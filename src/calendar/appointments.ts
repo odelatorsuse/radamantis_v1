@@ -96,9 +96,11 @@ export async function getDueNoShowFollowups(db: D1Database, now: Date): Promise<
     .prepare(
       `SELECT id, tenant_id, channel, chat_id, start_utc, end_utc, summary, attendee_name, attendee_contact
        FROM appointments
-       WHERE no_show_followup_sent_at IS NULL AND end_utc <= ?`,
+       WHERE no_show_followup_sent_at IS NULL AND end_utc <= ? AND end_utc >= ?`,
     )
-    .bind(cutoff)
+    // Después de 2 días preguntar "¿pudiste venir?" ya no tiene sentido; sin
+    // este límite, un envío rechazado se reintentaba cada 30 min para siempre.
+    .bind(cutoff, new Date(now.getTime() - 48 * 3600_000).toISOString())
     .all<{
       id: number;
       tenant_id: string;

@@ -106,7 +106,7 @@ describe("getDueNoShowFollowups", () => {
     await getDueNoShowFollowups(db, now);
     expect(prepare).toHaveBeenCalledWith(expect.stringContaining("no_show_followup_sent_at IS NULL"));
     // 30 min de margen (GRACE_PERIOD_MS) antes de "ahora".
-    expect(bind).toHaveBeenCalledWith("2026-09-01T11:30:00.000Z");
+    expect(bind).toHaveBeenCalledWith("2026-09-01T11:30:00.000Z", expect.any(String));
   });
 
   it("mapea las filas de snake_case a camelCase", async () => {

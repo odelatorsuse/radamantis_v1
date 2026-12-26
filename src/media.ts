@@ -18,7 +18,8 @@ export interface TranscriptionResult {
 
 export async function transcribeVoice(apiKey: string, audio: ArrayBuffer, mimeType: string): Promise<TranscriptionResult> {
   const form = new FormData();
-  form.append("file", new Blob([audio], { type: mimeType }), "audio.ogg");
+  // OpenAI reconoce el formato por la extensión. Messenger manda mp4.
+  form.append("file", new Blob([audio], { type: mimeType }), `audio.${/mp4|m4a|aac/.test(mimeType) ? "m4a" : /mpeg|mp3/.test(mimeType) ? "mp3" : "ogg"}`);
   form.append("model", "whisper-1");
   form.append("response_format", "verbose_json");
 

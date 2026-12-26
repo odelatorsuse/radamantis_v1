@@ -56,3 +56,21 @@ export async function verifySignedToken<T extends SignedPayload>(secret: string,
     return null;
   }
 }
+
+// `state` de OAuth firmado y con vencimiento. Google y Meta lo devuelven en
+// un callback público: sin firma, cualquiera podría conectar su propia
+// cuenta al negocio de otro con solo conocer su id.
+const OAUTH_STATE_TTL_MS = 60 * 60_000;
+const oauthSecret = (secret: string) => `${secret}:oauth-state`;
+
+export function createOAuthState(secret: string, tenantId: string): Promise<string> {
+  return createSignedToken(oauthSecret(secret), { tenantId, exp: Date.now() + OAUTH_STATE_TTL_MS });
+}
+
+export async function verifyOAuthState(secret: string, state: string): Promise<string | null> {
+  try {
+    return (await verifySignedToken<{ tenantId: string; exp: number }>(oauthSecret(secret), state))?.tenantId ?? null;
+  } catch {
+    return null; // base64 inválido
+  }
+}

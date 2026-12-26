@@ -136,7 +136,7 @@ describe("getAppointmentsForCurrentMonth", () => {
     expect(sql).toContain("ORDER BY start_utc ASC");
     expect(bind).toHaveBeenCalledWith("vet-ch");
     expect(result).toEqual([
-      { id: 1, startUtc: "2026-08-05 10:00:00", endUtc: "2026-08-05 10:30:00", summary: "Consulta", attendeeName: "Ana", attendeeContact: "555", attended: 1 },
+      { id: 1, startUtc: "2026-08-05 10:00:00", endUtc: "2026-08-05 10:30:00", summary: "Consulta", attendeeName: "Ana", attendeeContact: "555", attended: 1, confirmedAt: null, rescheduleRequestedAt: null },
     ]);
   });
 });

@@ -3,18 +3,20 @@ import { adminApp } from "./admin/routes";
 import { DASHBOARD_HTML } from "./admin/dashboardHtml";
 import { exchangeCodeForTokens } from "./calendar/oauth";
 import { saveCalendarConnection } from "./calendar/repository";
-import { getChannelProvider } from "./channels/registry";
-import { parseMetaWebhookMessages, parseWhatsAppWebhookMessages, verifyMetaSignature } from "./channels/meta";
+import { connectPage, savePendingPages, takePendingPage } from "./channels/connections";
+import { verifyMetaSignature } from "./channels/meta";
 import { exchangeCodeForUserToken, exchangeForLongLivedUserToken, listManagedPages } from "./channels/metaOauth";
-import { updateChannelBinding } from "./admin/repository";
 import { getPlatformSettings } from "./platformSettings";
 import { CONSOLE_HTML } from "./client/consoleHtml";
 import { setAlertChatId } from "./client/repository";
 import { clientApp } from "./client/routes";
 import { runColdLeadSweep } from "./coldLeads";
+import { crmTick } from "./crm/tick";
+import { enqueueDateFlows } from "./crm/triggers";
 import { runDailyReportSweep } from "./dailyReport";
 import { runAutoResumeSweep } from "./handoffAutoResume";
-import { describeImage, transcribeVoice } from "./media";
+import { mediaToText, UNREADABLE_REPLY } from "./mediaText";
+import { cleanWebhookEvents, handleMetaWebhook } from "./metaWebhook";
 import { runNoShowSweep } from "./noShowSweep";
 import { runTournamentDeadlineSweep } from "./padelDeadlineSweep";
 import { runPaymentReminderSweep } from "./padelPaymentReminderSweep";
@@ -22,9 +24,9 @@ import { padelScreenApp } from "./padelScreen";
 import { PADEL_POSTER_HTML } from "./padelPosterHtml";
 import { PADEL_SCREEN_HTML } from "./padelScreenHtml";
 import { PADEL_VICTORIAS_HTML } from "./padelVictoriesHtml";
-import { downloadTelegramFile, extractIncomingMessage, sendTelegramMessage } from "./telegram";
-import { getChannelExternalId, getTenantSettings, resolveTenant, resolveTenantByRouteKey } from "./tenants";
-import { logUsage } from "./usage";
+import { answerTelegramCallback, downloadTelegramFile, extractIncomingMessage, sendTelegramMessage } from "./telegram";
+import { getTenantSettings, resolveTenant } from "./tenants";
+import { verifyOAuthState } from "./session";
 import { WIDGET_JS, widgetApp } from "./widget";
 
 interface Env {
@@ -37,6 +39,7 @@ interface Env {
   GOOGLE_OAUTH_CLIENT_ID: string;
   GOOGLE_OAUTH_CLIENT_SECRET: string;
   CLIENT_SESSION_SECRET: string;
+  ADMIN_SESSION_SECRET: string;
 }
 
 const app = new Hono<{ Bindings: Env }>();
@@ -88,19 +91,32 @@ app.get("/pantalla/:tenantId/:tournamentId", (c) => c.html(PADEL_SCREEN_HTML));
 // "general" y cuál la específica.
 app.get("/pantalla/:tenantId", (c) => c.html(PADEL_POSTER_HTML));
 
+// Páginas mínimas de la ventana de conexión. Al terminar avisa a la consola
+// que la abrió, para que se actualice sola.
+const connectPageHtml = (title: string, bodyHtml: string, done = false): string =>
+  `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>` +
+  "<style>body{font:16px/1.5 system-ui;max-width:32rem;margin:15vh auto;padding:0 1.25rem;color-scheme:light dark}li{margin:.75rem 0}</style>" +
+  `<h1>${title}</h1>${bodyHtml}` +
+  (done ? "<p>Ya puedes cerrar esta ventana.</p><script>window.opener?.postMessage('canal-conectado', location.origin)</script>" : "") +
+  "</html>";
+
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
 // Etapa 10 (Fase A): callback público de OAuth de Google — Google redirige
-// el navegador aquí directo (sin nuestro Bearer token), con ?state=tenantId.
+// el navegador aquí directo (sin nuestro Bearer token), con el state firmado.
 app.get("/oauth/google/callback", async (c) => {
   const code = c.req.query("code");
-  const tenantId = c.req.query("state");
+  const state = c.req.query("state");
   const error = c.req.query("error");
 
   if (error) {
-    return c.html(`<p>Autorización cancelada o rechazada: ${error}. Puedes cerrar esta pestaña.</p>`);
+    return c.html(`<p>Autorización cancelada o rechazada: ${escapeHtml(error)}. Puedes cerrar esta pestaña.</p>`);
   }
-  if (!code || !tenantId) {
+  if (!code || !state) {
     return c.text("Faltan parámetros code/state en el callback de Google", 400);
   }
+  const tenantId = await verifyOAuthState(c.env.ADMIN_SESSION_SECRET, state);
+  if (!tenantId) return c.text("El enlace de conexión venció. Vuelve al panel y presiona Conectar otra vez.", 400);
 
   const origin = new URL(c.req.url).origin;
   const redirectUri = `${origin}/oauth/google/callback`;
@@ -119,29 +135,31 @@ app.get("/oauth/google/callback", async (c) => {
       expiresAt: tokens.expiresAt,
       calendarId: "primary",
     });
-    return c.html("<p>Calendario conectado correctamente. Puedes cerrar esta pestaña y volver al panel.</p>");
+    return c.html(connectPageHtml("Listo", "<p>Tu calendario quedó conectado.</p>", true));
   } catch (err) {
-    return c.html(`<p>Error al conectar el calendario: ${(err as Error).message}</p>`, 500);
+    return c.html(`<p>Error al conectar el calendario: ${escapeHtml((err as Error).message)}</p>`, 500);
   }
 });
 
 // Agencia (conectores Facebook/Instagram, autoservicio real): callback
 // público del "Conectar con Facebook" — Meta redirige el navegador aquí
-// directo (sin nuestro Bearer token), con ?state=tenantId, igual que el
-// callback de Google Calendar arriba. Detecta automáticamente la Página
-// (la primera, si administra varias) y su Instagram vinculado, sin que el
+// directo (sin nuestro Bearer token), con el state firmado, igual que el
+// callback de Google Calendar arriba. Si administra varias Páginas le
+// pregunta cuál; detecta sola su Instagram vinculado, sin que el
 // dueño del negocio tenga que buscar ningún ID a mano.
 app.get("/oauth/facebook/callback", async (c) => {
   const code = c.req.query("code");
-  const tenantId = c.req.query("state");
+  const state = c.req.query("state");
   const error = c.req.query("error");
 
   if (error) {
-    return c.html(`<p>Autorización cancelada o rechazada: ${error}. Puedes cerrar esta pestaña.</p>`);
+    return c.html(`<p>Autorización cancelada o rechazada: ${escapeHtml(error)}. Puedes cerrar esta pestaña.</p>`);
   }
-  if (!code || !tenantId) {
+  if (!code || !state) {
     return c.text("Faltan parámetros code/state en el callback de Facebook", 400);
   }
+  const tenantId = await verifyOAuthState(c.env.ADMIN_SESSION_SECRET, state);
+  if (!tenantId) return c.text("El enlace de conexión venció. Vuelve al panel y presiona Conectar otra vez.", 400);
 
   const origin = new URL(c.req.url).origin;
   const redirectUri = `${origin}/oauth/facebook/callback`;
@@ -158,25 +176,25 @@ app.get("/oauth/facebook/callback", async (c) => {
       return c.html("<p>No encontramos ninguna Página de Facebook que administres con este usuario. Verifica que aceptaste todos los permisos.</p>");
     }
 
-    // v1: el caso común es un negocio con una sola Página — se conecta esa
-    // automáticamente en vez de pedir que elija, para que sea un solo paso.
-    const page = pages[0];
-    await updateChannelBinding(c.env.DB, tenantId, "facebook", page.pageAccessToken, page.pageId);
-    await getChannelProvider("facebook")?.registerWebhook?.(origin, page.pageAccessToken, "");
-
-    let summary = `Página "${page.pageName}" conectada a Facebook Messenger.`;
-    if (page.instagramBusinessAccountId) {
-      await updateChannelBinding(c.env.DB, tenantId, "instagram", page.pageAccessToken, page.instagramBusinessAccountId);
-      await getChannelProvider("instagram")?.registerWebhook?.(origin, page.pageAccessToken, "");
-      summary += " Tu Instagram vinculado también quedó conectado.";
-    }
     if (pages.length > 1) {
-      summary += ` (Administras ${pages.length} Páginas — se conectó "${page.pageName}" por ser la primera; avísale a Oscar si necesitas otra.)`;
+      const id = await savePendingPages(c.env.DB, tenantId, pages);
+      const links = pages.map((p) => `<li><a href="/oauth/facebook/select?id=${id}&page=${encodeURIComponent(p.pageId)}">${escapeHtml(p.pageName)}</a></li>`);
+      return c.html(connectPageHtml("¿Qué Página quieres conectar?", `<ul>${links.join("")}</ul>`));
     }
-
-    return c.html(`<p>${summary} Puedes cerrar esta pestaña y volver al panel.</p>`);
+    return c.html(connectPageHtml("Listo", `<p>${escapeHtml(await connectPage(c.env.DB, tenantId, pages[0], origin))}</p>`, true));
   } catch (err) {
-    return c.html(`<p>Error al conectar Facebook/Instagram: ${(err as Error).message}</p>`, 500);
+    return c.html(connectPageHtml("No se pudo conectar", `<p>${escapeHtml((err as Error).message)}</p>`), 500);
+  }
+});
+
+app.get("/oauth/facebook/select", async (c) => {
+  const choice = await takePendingPage(c.env.DB, c.req.query("id") ?? "", c.req.query("page") ?? "");
+  if (!choice) return c.html(connectPageHtml("El enlace venció", "<p>Vuelve a la consola y presiona Conectar otra vez.</p>"), 400);
+  try {
+    const summary = await connectPage(c.env.DB, choice.tenantId, choice.page, new URL(c.req.url).origin);
+    return c.html(connectPageHtml("Listo", `<p>${escapeHtml(summary)}</p>`, true));
+  } catch (err) {
+    return c.html(connectPageHtml("No se pudo conectar", `<p>${escapeHtml((err as Error).message)}</p>`), 500);
   }
 });
 
@@ -203,50 +221,27 @@ app.post("/webhook/telegram/:botToken", async (c) => {
     return c.text("ok");
   }
 
+  if (incoming.callbackId) await answerTelegramCallback(botToken, incoming.callbackId);
+
   // Etapa 10 (superpower "Oído y vista"): voz e imágenes se convierten a
   // texto ANTES de todo lo demás (incluida la detección del código de
   // activación) — así el resto del flujo nunca necesita saber que el
   // mensaje original no era texto plano.
-  let userText: string;
-  if (incoming.text) {
-    userText = incoming.text;
-  } else if (incoming.voice) {
-    try {
-      const audio = await downloadTelegramFile(botToken, incoming.voice.fileId);
-      const transcription = await transcribeVoice(c.env.OPENAI_API_KEY, audio, incoming.voice.mimeType);
-      userText = transcription.text;
-      await logUsage(c.env.DB, {
-        tenantId,
-        channel: "telegram",
-        model: "whisper-1",
-        usage: { promptTokens: 0, completionTokens: 0 },
-        audioSeconds: transcription.durationSeconds,
-      });
-    } catch {
-      await sendTelegramMessage(botToken, incoming.chatId, "No pude escuchar tu nota de voz, ¿me la puedes escribir?");
+  let userText = incoming.text ?? "";
+  const media = incoming.voice ?? incoming.photo;
+  if (!userText && media) {
+    const kind = incoming.voice ? "voice" : "image";
+    const read = await mediaToText(c.env, { tenantId, channel: "telegram" }, kind, async () => ({
+      data: await downloadTelegramFile(botToken, media.fileId),
+      mimeType: incoming.voice?.mimeType ?? "image/jpeg",
+    }));
+    if (!read) {
+      await sendTelegramMessage(botToken, incoming.chatId, UNREADABLE_REPLY[kind]);
       return c.text("ok");
     }
-  } else if (incoming.photo) {
-    try {
-      const image = await downloadTelegramFile(botToken, incoming.photo.fileId);
-      const vision = await describeImage(c.env.OPENAI_API_KEY, image, "image/jpeg");
-      await logUsage(c.env.DB, {
-        tenantId,
-        channel: "telegram",
-        model: "gpt-4o-mini",
-        usage: { promptTokens: vision.promptTokens, completionTokens: vision.completionTokens },
-      });
-      // Sin este encabezado, el modelo ve la descripción como si el cliente
-      // la hubiera escrito literalmente — en el siguiente turno se confunde
-      // y cree que le están "describiendo una imagen" en vez de que envió una foto.
-      userText = `[El cliente envió una imagen] ${vision.description}`;
-    } catch {
-      await sendTelegramMessage(botToken, incoming.chatId, "No pude ver tu imagen, ¿me puedes contar qué es?");
-      return c.text("ok");
-    }
-  } else {
-    return c.text("ok");
+    userText = read;
   }
+  if (!userText) return c.text("ok");
 
   // Backlog de Agencia (padel, Fase 1): en un GRUPO de Telegram compartido
   // (ej. la convocatoria de un torneo), varias personas escriben en el
@@ -289,6 +284,8 @@ app.post("/webhook/telegram/:botToken", async (c) => {
       verticalId,
       bufferSeconds: TELEGRAM_BUFFER_SECONDS,
       senderId: String(incoming.senderId),
+      payload: incoming.payload,
+      profileName: incoming.profileName,
     }),
   });
   const { replyText } = await agentRes.json<{ replyText: string | null }>();
@@ -338,51 +335,7 @@ app.post("/webhook/meta", async (c) => {
   const valid = await verifyMetaSignature(settings.metaAppSecret ?? "", rawBody, c.req.header("X-Hub-Signature-256"));
   if (!valid) return c.text("Unauthorized", 401);
 
-  const body = JSON.parse(rawBody) as { object?: string };
-  // Backlog de Agencia (WhatsApp): mismo webhook compartido que Facebook/
-  // Instagram (misma firma, mismo App de Meta) — solo cambia la forma del
-  // payload según el "object" que Meta manda (confirmado contra la
-  // documentación real: "whatsapp_business_account" vs "page"/"instagram").
-  let channel: string | null = null;
-  let messages: { routeKeyValue: string; senderId: string; text: string }[] = [];
-  if (body.object === "instagram" || body.object === "page") {
-    channel = body.object === "instagram" ? "instagram" : "facebook";
-    messages = parseMetaWebhookMessages(body, body.object).map((m) => ({ routeKeyValue: m.pageId, senderId: m.senderId, text: m.text }));
-  } else if (body.object === "whatsapp_business_account") {
-    channel = "whatsapp";
-    messages = parseWhatsAppWebhookMessages(body).map((m) => ({ routeKeyValue: m.phoneNumberId, senderId: m.senderId, text: m.text }));
-  }
-  if (!channel) return c.text("ok");
-
-  for (const msg of messages) {
-    const resolved = await resolveTenantByRouteKey(c.env.DB, channel, msg.routeKeyValue);
-    if (!resolved) continue; // Page/cuenta no vinculada a ningún tenant — se ignora en silencio.
-    const { tenantId, verticalId } = resolved;
-    const externalId = await getChannelExternalId(c.env.DB, tenantId, channel);
-    if (!externalId) continue;
-
-    const chatId = msg.senderId;
-    const conversationKey = `${tenantId}:${channel}:${chatId}`;
-    const stub = c.env.AGENT.get(c.env.AGENT.idFromName(conversationKey));
-    const agentRes = await stub.fetch("https://agent/reply", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tenantId, channel, chatId, userText: msg.text, verticalId }),
-    });
-    const { replyText } = await agentRes.json<{ replyText: string | null }>();
-    if (replyText) {
-      // Mismo criterio best-effort que el webhook de Telegram (ver arriba)
-      // — bug real encontrado probando WhatsApp con un token inválido: sin
-      // este try/catch, un envío rechazado por Meta tumbaba TODO el
-      // webhook con 500 (y potencialmente los demás mensajes del batch).
-      try {
-        await getChannelProvider(channel)?.sendMessage(externalId, chatId, replyText);
-      } catch (err) {
-        console.error(`No se pudo enviar la respuesta por ${channel}:`, err);
-      }
-    }
-  }
-
+  await handleMetaWebhook(c.env, JSON.parse(rawBody) as { object?: string });
   return c.text("ok");
 });
 
@@ -394,7 +347,14 @@ export default {
   // "Reenganche de leads fríos"): mismo Cron Trigger (wrangler.toml) corre
   // los tres barridos — cada uno hace su propio chequeo de "¿me toca hacer
   // algo ahora?" y es barato si no.
-  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+  async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    // Cada minuto: flujos en espera, recordatorios de cita y difusiones.
+    if (event.cron === "* * * * *") {
+      ctx.waitUntil(crmTick(env.DB));
+      return;
+    }
+    ctx.waitUntil(cleanWebhookEvents(env.DB));
+    ctx.waitUntil(enqueueDateFlows(env.DB));
     ctx.waitUntil(runNoShowSweep(env.DB));
     ctx.waitUntil(runDailyReportSweep(env.DB));
     ctx.waitUntil(runColdLeadSweep(env.DB));

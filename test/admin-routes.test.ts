@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adminApp } from "../src/admin/routes";
 import { hashPassword } from "../src/passwords";
+import { verifyOAuthState } from "../src/session";
 
 vi.mock("../src/rag/embeddings", () => ({
   embedText: vi.fn().mockResolvedValue({ embedding: [0.1, 0.2, 0.3], totalTokens: 5 }),
@@ -501,7 +502,7 @@ describe("adminApp channels (Etapa 9 — auto-registro de webhook)", () => {
     expect(body).toEqual({ ok: true, webhookRegistered: true });
     // La suscripción real fue al WABA, con el token — confirma que se
     // combinaron los 3 campos correctamente antes de llegar al provider.
-    expect(fetchMock).toHaveBeenCalledWith("https://graph.facebook.com/v21.0/waba-1/subscribed_apps", expect.objectContaining({ method: "POST" }));
+    expect(fetchMock).toHaveBeenCalledWith("https://graph.facebook.com/v25.0/waba-1/subscribed_apps", expect.objectContaining({ method: "POST" }));
     const calls = (env.__bind as ReturnType<typeof vi.fn>).mock.calls;
     expect(calls.some((args) => args.includes("pnid-1|token-1|waba-1"))).toBe(true);
   });
@@ -572,7 +573,7 @@ describe("adminApp platform-settings (Agencia — conectores Meta, autoservicio)
       mockEnv({ DB: mockPlatformSettingsDb(null) }),
     );
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ metaAppId: null, metaAppSecret: null, metaVerifyToken: null });
+    expect(await res.json()).toEqual({ metaAppId: null, metaAppSecret: null, metaVerifyToken: null, metaWhatsappConfigId: null, metaPagesConfigId: null });
   });
 
   it("PUT /platform-settings guarda App ID/Secret/Verify Token", async () => {
@@ -603,7 +604,8 @@ describe("adminApp platform-settings (Agencia — conectores Meta, autoservicio)
     expect(res.status).toBe(200);
     const body = await res.json<{ url: string }>();
     expect(body.url).toContain("client_id=app-123");
-    expect(body.url).toContain("state=vet-ch");
+    const state = new URL(body.url).searchParams.get("state")!;
+    expect(await verifyOAuthState("test-admin-session-secret", state)).toBe("vet-ch");
   });
 });
 

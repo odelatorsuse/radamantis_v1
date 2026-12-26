@@ -6,7 +6,9 @@ import { dentistaTemplate } from "./dentista";
 import { esteticaTemplate } from "./estetica";
 import { gimnasioTemplate } from "./gimnasio";
 import { inmobiliariaTemplate } from "./inmobiliaria";
+import { nutricionTemplate } from "./nutricion";
 import { padelTemplate } from "./padel";
+import { pediatriaTemplate } from "./pediatria";
 import { restauranteTemplate } from "./restaurante";
 import { sandboxTemplate } from "./sandbox";
 import { spaTemplate } from "./spa";
@@ -28,8 +30,15 @@ const TEMPLATES: Record<string, VerticalTemplate> = {
   inmobiliaria: inmobiliariaTemplate,
   coach: coachTemplate,
   padel: padelTemplate,
+  pediatria: pediatriaTemplate,
+  nutricion: nutricionTemplate,
   sandbox: sandboxTemplate,
 };
+
+// Mercado al que Oscar vende hoy, en el orden en que se ofrece al dar de alta.
+// Los demás giros siguen funcionando (hay clientes usándolos); solo dejan de
+// estar a la vista en el alta.
+export const FOCUS_VERTICALS = ["veterinaria", "clinica", "pediatria", "nutricion", "dentista", "padel"];
 
 export function getVerticalTemplate(verticalId: string): VerticalTemplate {
   return TEMPLATES[verticalId] ?? sandboxTemplate;

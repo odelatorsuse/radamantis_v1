@@ -8,13 +8,20 @@ export interface TelegramUpdate {
     // escribió (index.ts). "from" es el remitente individual real, distinto
     // del chat en un grupo (todos comparten el mismo chat.id).
     chat: { id: number; type?: string };
-    from?: { id: number; first_name?: string; username?: string };
+    from?: { id: number; first_name?: string; last_name?: string; username?: string };
     text?: string;
     // Etapa 10 (superpower "Oído y vista"): Telegram manda el audio/imagen
     // como un file_id — hay que pedirle a su API la URL real de descarga
     // (getTelegramFileUrl) antes de poder leerlo.
     voice?: { file_id: string; mime_type?: string };
     photo?: { file_id: string; file_size?: number }[];
+  };
+  // CRM: el cliente tocó un botón de un flujo o recordatorio.
+  callback_query?: {
+    id: string;
+    data?: string;
+    from: { id: number; first_name?: string; last_name?: string; username?: string };
+    message?: { chat: { id: number; type?: string }; reply_markup?: { inline_keyboard?: { text: string; callback_data?: string }[][] } };
   };
 }
 
@@ -26,9 +33,32 @@ export interface IncomingMessage {
   text?: string;
   voice?: { fileId: string; mimeType: string };
   photo?: { fileId: string };
+  // Presentes solo cuando el cliente tocó un botón.
+  payload?: string;
+  callbackId?: string;
+  profileName?: string;
+}
+
+function fullName(from?: { first_name?: string; last_name?: string }): string | undefined {
+  return [from?.first_name, from?.last_name].filter(Boolean).join(" ") || undefined;
 }
 
 export function extractIncomingMessage(update: TelegramUpdate): IncomingMessage | null {
+  const callback = update.callback_query;
+  if (callback?.data && callback.message) {
+    const { chat, reply_markup } = callback.message;
+    const pressed = reply_markup?.inline_keyboard?.flat().find((b) => b.callback_data === callback.data);
+    return {
+      chatId: chat.id,
+      chatType: chat.type ?? "private",
+      senderId: callback.from.id,
+      senderName: callback.from.first_name || callback.from.username || "Alguien",
+      profileName: fullName(callback.from),
+      text: pressed?.text ?? "Opción elegida",
+      payload: callback.data,
+      callbackId: callback.id,
+    };
+  }
   const message = update.message;
   if (!message) return null;
   const base = {
@@ -39,6 +69,7 @@ export function extractIncomingMessage(update: TelegramUpdate): IncomingMessage 
     // comportamiento de siempre para una conversación 1:1.
     senderId: message.from?.id ?? message.chat.id,
     senderName: message.from?.first_name || message.from?.username || "Alguien",
+    ...(fullName(message.from) ? { profileName: fullName(message.from) } : {}),
   };
   if (message.text) return { ...base, text: message.text };
   if (message.voice) {
@@ -62,6 +93,30 @@ export async function sendTelegramMessage(botToken: string, chatId: number, text
   if (!res.ok) {
     throw new Error(`Telegram sendMessage falló: ${res.status} ${await res.text()}`);
   }
+}
+
+export async function sendTelegramButtons(botToken: string, chatId: number, text: string, buttons: { id: string; title: string }[]): Promise<void> {
+  const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text,
+      reply_markup: { inline_keyboard: buttons.map((b) => [{ text: b.title, callback_data: b.id }]) },
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Telegram sendMessage (botones) falló: ${res.status} ${await res.text()}`);
+  }
+}
+
+// Sin esto el botón se queda "cargando" en la app del cliente. Best-effort.
+export async function answerTelegramCallback(botToken: string, callbackId: string): Promise<void> {
+  await fetch(`https://api.telegram.org/bot${botToken}/answerCallbackQuery`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ callback_query_id: callbackId }),
+  }).catch(() => undefined);
 }
 
 // Agencia (Fase 2b: catálogo con fotos) — Telegram acepta una URL

@@ -63,7 +63,12 @@ async function getColdConversations(db: D1Database, tenantId: string): Promise<C
        FROM messages m
        WHERE m.tenant_id = ?
        GROUP BY m.channel, m.chat_id
-       HAVING last_role = 'assistant' AND last_message_at <= datetime('now', ?)`,
+       HAVING last_role = 'assistant' AND last_message_at <= datetime('now', ?)
+         -- Nunca despertar pláticas viejas al activar la opción por primera vez.
+         AND last_message_at >= datetime('now', '-3 days')
+         -- Una difusión, flujo o recordatorio sin respuesta no es un lead frío.
+         AND (SELECT sent_by FROM messages m4 WHERE m4.tenant_id = m.tenant_id AND m4.channel = m.channel AND m4.chat_id = m.chat_id ORDER BY m4.id DESC LIMIT 1) IS NULL
+         AND NOT EXISTS (SELECT 1 FROM contacts c WHERE c.tenant_id = m.tenant_id AND c.channel = m.channel AND c.chat_id = m.chat_id AND c.opted_out_at IS NOT NULL)`,
     )
     .bind(tenantId, `-${COLD_THRESHOLD_HOURS} hours`)
     .all<ConversationCandidateRow>();

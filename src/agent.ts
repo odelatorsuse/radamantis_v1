@@ -5,6 +5,13 @@ import { getValidAccessToken } from "./calendar/oauth";
 import { buildCalendarTools, executeCalendarTool } from "./calendar/tools";
 import { executeSearchCatalogTool, SEARCH_CATALOG_TOOL } from "./catalogTool";
 import { getChannelProvider } from "./channels/registry";
+import { getContactByRef, touchInbound, updateContact } from "./crm/contacts";
+import { buildContactContext, buildSaveContactTool, executeSaveContactTool, handleCrmInbound, isOptOut } from "./crm/inbound";
+import { numberedOptions, sendWithButtons } from "./crm/outbound";
+import { handleReminderReply, onAppointmentBooked } from "./crm/reminders";
+import { getCrmSettings, type CrmSettings } from "./crm/settings";
+import { startAppointmentFlows } from "./crm/triggers";
+import type { Contact, OutMessage } from "./crm/types";
 import { createHandoff, detectsHandoffRequest, detectsUrgentSentiment, HANDOFF_REPLY_MESSAGE, isPaused } from "./handoff";
 import { OpenAIProvider } from "./llm/openai";
 import { buildMessages, type LLMMessage, type LLMUsage } from "./llm/provider";
@@ -58,7 +65,13 @@ interface ReplyRequest extends ConversationRef {
   // las tools de torneo (identidad real del jugador para inscripción/
   // cancelación e intento de DM privado) — el resto del agente ni lo mira.
   senderId?: string;
+  // CRM: id del botón que tocó el cliente (flujos, recordatorios).
+  payload?: string;
+  // CRM: nombre del perfil en el canal, si el canal lo da.
+  profileName?: string;
 }
+
+const MAX_TOOL_ROUNDS = 3;
 
 const PENDING_TEXTS_KEY = "pendingTexts";
 const PENDING_REF_KEY = "pendingRef";
@@ -78,15 +91,33 @@ export class ConversationAgent {
   ) {}
 
   async fetch(request: Request): Promise<Response> {
-    const { tenantId, channel, chatId, userText, verticalId, bufferSeconds, senderId } = (await request.json()) as ReplyRequest;
+    const { tenantId, channel, chatId, userText, verticalId, bufferSeconds, senderId, payload, profileName } = (await request.json()) as ReplyRequest;
     const ref: ConversationRef = { tenantId, channel, chatId };
     const template = getVerticalTemplate(verticalId);
     const resolvedSenderId = senderId ?? chatId;
+
+    // CRM: en un grupo el chat no es una persona, así que no genera contacto
+    // ni dispara flujos. Si el CRM falla, el bot sigue contestando igual.
+    const isGroup = resolvedSenderId !== chatId;
+    let inbound: { contact: Contact; isNew: boolean } | null = null;
+    if (!isGroup && channel !== "debug") {
+      try {
+        inbound = await touchInbound(this.env.DB, ref, profileName);
+      } catch (err) {
+        console.error("CRM: no se pudo registrar el contacto:", err);
+      }
+    }
 
     // Etapa 6 (CORE): mientras la conversación esté en handoff, el bot deja
     // de auto-responder — solo registra el mensaje para que lo vea un humano.
     if (await isPaused(this.env.DB, ref)) {
       await appendMessage(this.env.DB, ref, { role: "user", content: userText });
+      // Con una persona a cargo el bot no contesta, pero una baja o una
+      // confirmación de cita se registra de todos modos.
+      if (inbound) {
+        if (isOptOut(userText)) await updateContact(this.env.DB, tenantId, inbound.contact.id, { optedOut: true });
+        else if (payload) await handleReminderReply(this.env.DB, inbound.contact, userText, payload);
+      }
       return Response.json({ replyText: null });
     }
 
@@ -98,6 +129,7 @@ export class ConversationAgent {
       : [];
 
     if (
+      !payload &&
       template.toolsEnabled.includes("handoffHuman") &&
       (detectsHandoffRequest(userText, customHandoffKeywords) || detectsUrgentSentiment(userText))
     ) {
@@ -110,6 +142,24 @@ export class ConversationAgent {
       // revisara /admin o /console.
       await notifyBusinessOwner(this.env.DB, ref, userText);
       return Response.json({ replyText: HANDOFF_REPLY_MESSAGE });
+    }
+
+    if (inbound) {
+      const replies: OutMessage[] = [];
+      try {
+        const push = await this.buildPush(ref, replies);
+        const result = await handleCrmInbound(this.env.DB, ref, inbound.contact, inbound.isNew, { text: userText, payload }, push);
+        if (result.kind === "handled") return Response.json(inlineReply(replies));
+        if (result.kind === "ai") {
+          const aiText = await this.runAgentTurn(ref, verticalId, result.prompt, resolvedSenderId, false);
+          if (replies.length === 0) return Response.json({ replyText: aiText });
+          return Response.json(inlineReply([...replies, { text: aiText }]));
+        }
+      } catch (err) {
+        // Si ya salió algo hacia el cliente no se le contesta otra vez.
+        console.error("CRM: falló el flujo, sigue la IA:", err);
+        if (replies.length > 0) return Response.json(inlineReply(replies));
+      }
     }
 
     if (bufferSeconds && bufferSeconds > 0) {
@@ -132,6 +182,22 @@ export class ConversationAgent {
 
     const replyText = await this.runAgentTurn(ref, verticalId, userText, resolvedSenderId);
     return Response.json({ replyText });
+  }
+
+  // Canales con push: el mensaje sale de inmediato por el proveedor. Sitio
+  // web: se acumula en `inline` y viaja en la respuesta HTTP.
+  private async buildPush(ref: ConversationRef, inline: OutMessage[]): Promise<(msg: OutMessage) => Promise<void>> {
+    const provider = getChannelProvider(ref.channel);
+    const externalId = provider && !provider.synchronous ? await getChannelExternalId(this.env.DB, ref.tenantId, ref.channel) : null;
+    if (!provider || !externalId) {
+      return async (msg) => {
+        inline.push(msg);
+      };
+    }
+    return async (msg) => {
+      if (msg.photoUrl && provider.sendPhoto) await provider.sendPhoto(externalId, ref.chatId, msg.photoUrl);
+      await sendWithButtons(provider, externalId, ref.chatId, msg);
+    };
   }
 
   // Dispara cuando se cumple la ventana de espera de un mensaje encolado.
@@ -175,7 +241,9 @@ export class ConversationAgent {
   // respuesta inmediata que para una encolada, `userText` ya viene
   // combinado si hubo buffer. Extraído a método propio para que fetch()
   // y alarm() lo compartan sin duplicar lógica.
-  private async runAgentTurn(ref: ConversationRef, verticalId: string, userText: string, senderId: string): Promise<string> {
+  // storeUser = false cuando un flujo ya guardó lo que tocó el cliente y
+  // `userText` es la instrucción equivalente para la IA.
+  private async runAgentTurn(ref: ConversationRef, verticalId: string, userText: string, senderId: string, storeUser = true): Promise<string> {
     const { tenantId, channel } = ref;
     const template = getVerticalTemplate(verticalId);
 
@@ -231,13 +299,29 @@ export class ConversationAgent {
     // Etapa 8.5: config en caliente (tono/idioma/moneda/override de prompt),
     // sin redeploy — se lee en cada request, no hay caché.
     const tenantSettings = await getTenantSettings(this.env.DB, tenantId);
-    const systemPrompt = buildSystemPrompt(
+    let systemPrompt = buildSystemPrompt(
       template.promptBase,
       kbMatches,
       tenantSettings,
       calendarProvider !== null,
       userText,
     );
+
+    // CRM: la IA conoce la ficha del cliente y puede completarla. Nunca en
+    // grupos (la ficha de una persona no se comparte con los demás).
+    let crm: { contact: Contact; settings: CrmSettings } | null = null;
+    if (senderId === ref.chatId && channel !== "debug") {
+      try {
+        const contact = await getContactByRef(this.env.DB, ref);
+        if (contact) {
+          crm = { contact, settings: await getCrmSettings(this.env.DB, tenantId) };
+          systemPrompt += await buildContactContext(this.env.DB, contact, crm.settings);
+        }
+      } catch (err) {
+        console.error("CRM: no se pudo leer la ficha:", err);
+        crm = null;
+      }
+    }
 
     // Agencia (Fase 2b: catálogo con fotos) — capacidad independiente del
     // calendario: tienda/cafetería no tienen agenda pero sí pueden tener
@@ -264,17 +348,20 @@ export class ConversationAgent {
       ...(wantsTournamentRoster
         ? [CHECK_TOURNAMENT_STATUS_TOOL, REGISTER_FOR_TOURNAMENT_TOOL, CANCEL_TOURNAMENT_REGISTRATION_TOOL, CONFIRM_ATTENDANCE_TOOL]
         : []),
+      ...(crm ? [buildSaveContactTool(crm.settings)] : []),
     ];
 
     let completion = await llm.complete(messages, tools.length > 0 ? tools : undefined);
     let usage = completion.usage;
 
-    // Una sola vuelta de tool-calling: si el modelo pidió herramientas, las
-    // ejecutamos contra el proveedor real (calendario, catálogo y/o
-    // torneo) y le devolvemos los resultados para que dé la respuesta final
-    // en texto. No se persisten los pasos intermedios en `messages`, solo
-    // el mensaje final.
-    if (completion.toolCalls.length > 0 && (calendarProvider || wantsCatalog || wantsTournamentRoster)) {
+    // Una vuelta de tool-calling: si el modelo pidió herramientas, las
+    // ejecutamos contra el proveedor real (calendario, catálogo y/o torneo) y
+    // le devolvemos los resultados para que dé la respuesta final en texto.
+    // Excepción: si SOLO guardó datos en la ficha, todavía puede necesitar la
+    // agenda en el mismo turno, así que conserva las herramientas. No se
+    // persisten los pasos intermedios en `messages`, solo el mensaje final.
+    let conversation = messages;
+    for (let round = 0; completion.toolCalls.length > 0 && tools.length > 0 && round < MAX_TOOL_ROUNDS; round += 1) {
       const toolResultMessages: LLMMessage[] = [];
       for (const toolCall of completion.toolCalls) {
         // Log de auditoría — sin esto, depurar "por qué dijo tal horario"
@@ -282,7 +369,9 @@ export class ConversationAgent {
         console.log("tool call", tenantId, toolCall.name, toolCall.arguments);
         await logToolCall(this.env.DB, tenantId, toolCall.name);
         const result =
-          toolCall.name === "recordAppointmentFeedback"
+          toolCall.name === "saveContactInfo" && crm
+            ? await executeSaveContactTool(this.env.DB, crm.contact, crm.settings, toolCall.arguments)
+            : toolCall.name === "recordAppointmentFeedback"
             ? await executeFeedbackTool(this.env.DB, ref, toolCall.arguments)
             : toolCall.name === "searchCatalog"
               ? await executeSearchCatalogTool(this.env.DB, tenantId, toolCall.arguments, catalogChannelProvider, catalogExternalId, ref.chatId)
@@ -319,23 +408,40 @@ export class ConversationAgent {
         // chat_id/canal necesario para recontactar al cliente después.
         if (toolCall.name === "bookAppointment") {
           await recordAppointmentFromToolCall(this.env.DB, ref, toolCall.arguments, result, tenantSettings.timezone);
+          if (crm) await this.syncBooking(crm.contact, toolCall.arguments, result);
         }
       }
 
-      const followUpMessages: LLMMessage[] = [
-        ...messages,
-        { role: "assistant", content: completion.text, toolCalls: completion.toolCalls },
-        ...toolResultMessages,
-      ];
-      const followUp = await llm.complete(followUpMessages);
+      conversation = [...conversation, { role: "assistant", content: completion.text, toolCalls: completion.toolCalls }, ...toolResultMessages];
+      const onlySavedContact = completion.toolCalls.every((t) => t.name === "saveContactInfo");
+      const followUp = await llm.complete(conversation, onlySavedContact && round < MAX_TOOL_ROUNDS - 1 ? tools : undefined);
       usage = sumUsage(usage, followUp.usage);
       completion = followUp;
     }
 
-    await appendMessage(this.env.DB, ref, { role: "user", content: userText });
+    if (storeUser) await appendMessage(this.env.DB, ref, { role: "user", content: userText });
     await appendMessage(this.env.DB, ref, { role: "assistant", content: completion.text });
     await logUsage(this.env.DB, { tenantId, channel, model: llm.model, usage });
 
     return completion.text;
   }
+
+  // Cita agendada por la IA: completa la ficha, mueve el embudo y arranca los
+  // flujos de "cita agendada". Best-effort: la cita ya existe en el calendario.
+  private async syncBooking(contact: Contact, rawArguments: string, rawResult: string): Promise<void> {
+    try {
+      if (!(JSON.parse(rawResult) as { ok?: boolean }).ok) return;
+      const args = JSON.parse(rawArguments) as { attendeeName?: string; attendeeContact?: string; attendeeEmail?: string };
+      await onAppointmentBooked(this.env.DB, contact, { name: args.attendeeName, contact: args.attendeeContact, email: args.attendeeEmail });
+      await startAppointmentFlows(this.env.DB, contact.tenantId, contact.id);
+    } catch (err) {
+      console.error("CRM: no se pudo registrar la cita en la ficha:", err);
+    }
+  }
+}
+
+// replyText es lo que leen los llamadores que solo entienden texto; replies
+// conserva los botones para el widget.
+function inlineReply(replies: OutMessage[]): { replyText: string | null; replies: OutMessage[] } {
+  return { replyText: replies.length ? replies.map(numberedOptions).join("\n\n") : null, replies };
 }

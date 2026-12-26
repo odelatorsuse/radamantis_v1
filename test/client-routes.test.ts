@@ -217,7 +217,7 @@ describe("POST /conversations/:channel/:chatId/send (manejo de chats)", () => {
   // manual desde /console ya funciona igual para WhatsApp que para
   // Telegram, sin ningún cambio en esta ruta (getChannelProvider genérico).
   it("responde manual por WhatsApp igual que por Telegram (mismo mecanismo genérico)", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: "wamid.1" }] }) });
     vi.stubGlobal("fetch", fetchMock);
     const token = await createSessionToken(SECRET, "vet-ch", 1);
     const res = await clientApp.request(
@@ -545,7 +545,7 @@ describe("GET/PUT /branding (White-label por tenant)", () => {
     const token = await createSessionToken(SECRET, "vet-ch", 1);
     const res = await clientApp.request("/branding", { headers: { Authorization: `Bearer ${token}` } }, mockEnv());
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ brandName: null, brandLogoUrl: null, brandColor: null });
+    expect(await res.json()).toEqual({ tenantName: expect.any(String), brandName: null, brandLogoUrl: null, brandColor: null });
   });
 
   it("PUT guarda nombre, logo y color, recortados", async () => {

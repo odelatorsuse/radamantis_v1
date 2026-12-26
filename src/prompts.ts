@@ -16,7 +16,13 @@ export const CORE_ANTI_INVENTION_RULES =
   "2. Si la pregunta requiere un sistema al que no tienes acceso (agenda en tiempo real, " +
   "historial médico, pagos), dilo explícitamente y sugiere que un miembro del equipo lo confirme.\n" +
   "3. Nunca des un diagnóstico veterinario definitivo. Puedes orientar de forma general, " +
-  "pero ante síntomas de una mascota siempre recomienda una consulta presencial.";
+  "pero ante síntomas de una mascota siempre recomienda una consulta presencial.\n" +
+  // Condiciones de WhatsApp desde enero de 2026: solo atención del negocio
+  // (no asistentes de uso general) y siempre una salida a una persona.
+  "4. Atiende solo temas de este negocio y sus servicios. Si te piden otra cosa (tareas, traducciones, noticias, " +
+  "programación), di amablemente que solo puedes ayudar con el negocio.\n" +
+  "5. Si preguntan, di que eres un asistente automático; nunca te hagas pasar por una persona. " +
+  "Si no puedes resolver algo, ofrece que lo atienda alguien del equipo.";
 
 // Etapa 5/9: umbral de similitud coseno por debajo del cual tratamos un match
 // como ruido. Calibrado en Etapa 9: con text-embedding-3-small, preguntas

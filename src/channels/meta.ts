@@ -1,4 +1,5 @@
-import type { WebhookRegistrationResult } from "./provider";
+import { GRAPH_API_VERSION, graph } from "./graph";
+import { ConnectionError, type ChannelButton, type ChannelConnect, type ChannelPolicy, type ChannelStatus, type WebhookRegistrationResult } from "./provider";
 
 // Agencia (conectores Facebook Messenger + Instagram): Facebook Messenger e
 // Instagram (modo clásico, vinculado a la misma Página) comparten TODA esta
@@ -7,7 +8,18 @@ import type { WebhookRegistrationResult } from "./provider";
 // objeto del payload del webhook ("page" vs "instagram"), manejado en
 // facebook.ts/instagram.ts e index.ts, no aquí.
 
-const GRAPH_API_VERSION = "v21.0";
+// Meta solo permite texto libre durante las 24 h siguientes al último mensaje
+// del cliente. Fuera de eso, WhatsApp exige plantilla; los otros no permiten.
+export const META_POLICY: ChannelPolicy = { windowHours: 24, marketingOptIn: false };
+
+export const FACEBOOK_LOGIN: ChannelConnect = {
+  kind: "facebook_login",
+  steps: [],
+  fields: [],
+  async prepare() {
+    throw new ConnectionError("Este canal se conecta iniciando sesión con Facebook");
+  },
+};
 
 export async function sendMetaMessage(pageAccessToken: string, recipientId: string, text: string): Promise<void> {
   const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${encodeURIComponent(pageAccessToken)}`;
@@ -18,6 +30,21 @@ export async function sendMetaMessage(pageAccessToken: string, recipientId: stri
   });
   if (!res.ok) {
     throw new Error(`Meta Send API falló: ${res.status} ${await res.text()}`);
+  }
+}
+
+export async function sendMetaButtons(pageAccessToken: string, recipientId: string, text: string, buttons: ChannelButton[]): Promise<void> {
+  const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${encodeURIComponent(pageAccessToken)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      recipient: { id: recipientId },
+      message: { text, quick_replies: buttons.map((b) => ({ content_type: "text", title: b.title.slice(0, 20), payload: b.id })) },
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Meta Send API (botones) falló: ${res.status} ${await res.text()}`);
   }
 }
 
@@ -67,116 +94,40 @@ export async function verifyMetaSignature(appSecret: string, rawBody: string, si
   return actualHex === expectedHex;
 }
 
-// Backlog de Agencia (WhatsApp, "tan fácil como Telegram"): investigado
-// contra la documentación real de Meta antes de construir (no adivinado) —
-// el envío/recepción de WhatsApp Cloud API comparte la MISMA infraestructura
-// de firma de webhook (HMAC-SHA256, X-Hub-Signature-256) y el mismo App de
-// Meta que Messenger/Instagram, pero: (1) el Send API es un endpoint
-// distinto (`/{phone_number_id}/messages`, no `/me/messages`), y (2) la
-// autenticación es un token de "System User" del NEGOCIO de Oscar (no un
-// token por-Página emitido vía OAuth por cliente) — un cliente le da acceso
-// de Partner a Oscar sobre SU WhatsApp Business Account (WABA), y ese
-// System User token sirve para mandar mensajes a nombre de CUALQUIER número
-// que le haya dado acceso, sin importar de qué cliente sea.
-export async function sendWhatsAppMessage(phoneNumberId: string, accessToken: string, toPhone: string, text: string): Promise<void> {
-  const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/${phoneNumberId}/messages`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", to: toPhone, type: "text", text: { body: text } }),
-  });
-  if (!res.ok) {
-    throw new Error(`WhatsApp Send API falló: ${res.status} ${await res.text()}`);
-  }
-}
-
-export async function sendWhatsAppPhoto(phoneNumberId: string, accessToken: string, toPhone: string, photoUrl: string, caption?: string): Promise<void> {
-  const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/${phoneNumberId}/messages`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to: toPhone,
-      type: "image",
-      image: { link: photoUrl, ...(caption ? { caption } : {}) },
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`WhatsApp Send API (foto) falló: ${res.status} ${await res.text()}`);
-  }
-}
-
-// Equivalente de subscribePageToApp, pero a nivel WABA (no Página) — suscribe
-// el WhatsApp Business Account del cliente al App de Meta de Oscar para que
-// sus mensajes entrantes lleguen al webhook compartido. Se llama con el
-// mismo System User token, en el momento de vincular el canal (Alta de
-// canal en /admin) — no requiere que el cliente haga nada más en Meta
-// aparte de haber agregado a Oscar como Partner de su WABA.
-export async function subscribeWabaToApp(wabaId: string, accessToken: string): Promise<WebhookRegistrationResult> {
-  const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/${wabaId}/subscribed_apps`;
-  const res = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } });
-  const data = (await res.json().catch(() => null)) as { success?: boolean; error?: { message?: string } } | null;
-  if (!res.ok || !data?.success) {
-    return { ok: false, error: data?.error?.message ?? `Meta respondió ${res.status}` };
-  }
-  return { ok: true };
+export interface IncomingMedia {
+  kind: "voice" | "image";
+  // Lo que fetchMedia() del canal necesita para descargarlo.
+  ref: string;
 }
 
 export interface MetaIncomingMessage {
   pageId: string;
   senderId: string;
   text: string;
+  payload?: string;
+  messageId?: string;
+  media?: IncomingMedia;
 }
 
-export interface WhatsAppIncomingMessage {
-  phoneNumberId: string;
-  senderId: string;
-  text: string;
-}
-
-// Forma del payload de WhatsApp Cloud API — completamente distinta a la de
-// Messenger/Instagram (entry[].changes[].value.messages[], no
-// entry[].messaging[]). value.statuses[] (confirmaciones de entrega/lectura)
-// se ignora a propósito, solo entra lo que trae value.messages. Solo texto
-// por ahora, mismo criterio que Facebook/Instagram — voz/imagen entrante
-// queda para cuando Oscar lo pida para estos canales.
-export function parseWhatsAppWebhookMessages(body: unknown): WhatsAppIncomingMessage[] {
+// Texto, botones, notas de voz e imágenes. Lo demás se anuncia como texto
+// para que el negocio sepa que llegó.
+export function parseMetaWebhookMessages(body: unknown, expectedObject: "page" | "instagram"): MetaIncomingMessage[] {
   const parsed = body as {
     object?: string;
     entry?: {
-      changes?: {
-        value?: {
-          metadata?: { phone_number_id?: string };
-          messages?: { from?: string; type?: string; text?: { body?: string } }[];
+      id?: string;
+      messaging?: {
+        sender?: { id?: string };
+        message?: {
+          mid?: string;
+          text?: string;
+          is_echo?: boolean;
+          quick_reply?: { payload?: string };
+          attachments?: { type?: string; payload?: { url?: string } }[];
         };
       }[];
     }[];
   };
-  if (parsed.object !== "whatsapp_business_account") return [];
-
-  const messages: WhatsAppIncomingMessage[] = [];
-  for (const entry of parsed.entry ?? []) {
-    for (const change of entry.changes ?? []) {
-      const phoneNumberId = change.value?.metadata?.phone_number_id;
-      if (!phoneNumberId) continue;
-      for (const msg of change.value?.messages ?? []) {
-        if (msg.type === "text" && msg.from && msg.text?.body) {
-          messages.push({ phoneNumberId, senderId: msg.from, text: msg.text.body });
-        }
-      }
-    }
-  }
-  return messages;
-}
-
-// Solo mensajes de texto por ahora — igual que el resto del pipeline, un
-// mensaje sin texto (imagen/sticker/etc.) simplemente se ignora en vez de
-// fallar; Telegram sí soporta voz/imagen porque ya tenía ese requisito de
-// negocio (Etapa 10, "Oído y vista") — extenderlo aquí es un cambio futuro
-// si Oscar lo pide para estos canales.
-export function parseMetaWebhookMessages(body: unknown, expectedObject: "page" | "instagram"): MetaIncomingMessage[] {
-  const parsed = body as { object?: string; entry?: { id?: string; messaging?: { sender?: { id?: string }; message?: { text?: string; is_echo?: boolean } }[] }[] };
   if (parsed.object !== expectedObject) return [];
 
   const messages: MetaIncomingMessage[] = [];
@@ -186,11 +137,27 @@ export function parseMetaWebhookMessages(body: unknown, expectedObject: "page" |
       // is_echo: eco del propio mensaje que Radamantis mandó — Meta lo
       // reenvía por el mismo webhook; ignorarlo evita que el bot se
       // responda a sí mismo en un loop.
-      if (event.message?.is_echo) continue;
-      if (event.sender?.id && event.message?.text) {
-        messages.push({ pageId: entry.id, senderId: event.sender.id, text: event.message.text });
-      }
+      const msg = event.message;
+      if (!msg || msg.is_echo || !event.sender?.id) continue;
+      const base = { pageId: entry.id, senderId: event.sender.id, ...(msg.mid ? { messageId: msg.mid } : {}) };
+      const file = msg.attachments?.[0];
+      if (msg.text) messages.push({ ...base, text: msg.text, ...(msg.quick_reply?.payload ? { payload: msg.quick_reply.payload } : {}) });
+      else if (file?.payload?.url && (file.type === "audio" || file.type === "image")) {
+        messages.push({ ...base, text: "", media: { kind: file.type === "audio" ? "voice" : "image", ref: file.payload.url } });
+      } else if (file) messages.push({ ...base, text: "[El cliente envió un archivo que no se puede ver aquí]" });
     }
   }
   return messages;
+}
+
+// Los adjuntos de Messenger e Instagram llegan con una URL pública temporal.
+export async function fetchMetaAttachment(url: string): Promise<{ data: ArrayBuffer; mimeType: string }> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Meta no entregó el archivo: ${res.status}`);
+  return { data: await res.arrayBuffer(), mimeType: res.headers.get("Content-Type") ?? "application/octet-stream" };
+}
+
+export async function checkPageStatus(pageAccessToken: string): Promise<ChannelStatus> {
+  const page = await graph<{ name?: string }>("/me?fields=name", pageAccessToken);
+  return { ok: true, label: page.name, details: [] };
 }

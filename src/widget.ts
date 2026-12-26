@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import type { OutMessage } from "./crm/types";
+import { getHumanRepliesAfter } from "./messages";
 import { getChannelExternalId, getVerticalIdForTenant } from "./tenants";
 
 interface Env {
@@ -7,9 +9,9 @@ interface Env {
 }
 
 // Etapa Agencia (widget de sitio web, v1 — decisión de alcance confirmada
-// con Oscar: sin tiempo real. Si el negocio toma el control desde
-// /console, su respuesta queda guardada y el visitante la recibe cuando
-// vuelva a escribir, igual que si hubiera cerrado el chat y regresado).
+// con Oscar: sin WebSockets). Cuando el negocio contesta a mano desde
+// /console, el widget recoge esa respuesta consultando GET /messages cada
+// pocos segundos mientras está abierto.
 //
 // Público a propósito (sin ADMIN_API_KEY ni sesión) — lo llama la página
 // del NEGOCIO, no la nuestra. La única protección real es que el origen
@@ -24,11 +26,11 @@ async function resolveAllowedOrigin(db: D1Database, tenantId: string): Promise<s
   return getChannelExternalId(db, tenantId, "web");
 }
 
-widgetApp.options("/:tenantId/message", async (c) => {
+widgetApp.options("/:tenantId/:path{message|messages}", async (c) => {
   const allowedOrigin = await resolveAllowedOrigin(c.env.DB, c.req.param("tenantId"));
   if (allowedOrigin) {
     c.header("Access-Control-Allow-Origin", allowedOrigin);
-    c.header("Access-Control-Allow-Methods", "POST, OPTIONS");
+    c.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     c.header("Access-Control-Allow-Headers", "Content-Type");
     c.header("Vary", "Origin");
   }
@@ -52,7 +54,7 @@ widgetApp.post("/:tenantId/message", async (c) => {
   const verticalId = await getVerticalIdForTenant(c.env.DB, tenantId);
   if (!verticalId) return c.json({ error: "Tenant no encontrado" }, 404);
 
-  const body = await c.req.json<{ visitorId?: string; text?: string }>();
+  const body = await c.req.json<{ visitorId?: string; text?: string; payload?: string }>();
   if (!body.visitorId || !body.text?.trim()) {
     return c.json({ error: "visitorId y text son requeridos" }, 400);
   }
@@ -63,10 +65,22 @@ widgetApp.post("/:tenantId/message", async (c) => {
   const agentRes = await stub.fetch("https://agent/reply", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ tenantId, channel: "web", chatId, userText: body.text, verticalId }),
+    body: JSON.stringify({ tenantId, channel: "web", chatId, userText: body.text, verticalId, payload: body.payload }),
   });
-  const { replyText } = await agentRes.json<{ replyText: string | null }>();
-  return c.json({ replyText });
+  const { replyText, replies } = await agentRes.json<{ replyText: string | null; replies?: OutMessage[] }>();
+  return c.json({ replyText, replies });
+});
+
+widgetApp.get("/:tenantId/messages", async (c) => {
+  const tenantId = c.req.param("tenantId");
+  const allowedOrigin = await resolveAllowedOrigin(c.env.DB, tenantId);
+  if (!allowedOrigin || c.req.header("Origin") !== allowedOrigin) return c.json({ error: "Origen no autorizado" }, 403);
+  c.header("Access-Control-Allow-Origin", allowedOrigin);
+  c.header("Vary", "Origin");
+  const chatId = c.req.query("visitorId");
+  if (!chatId) return c.json({ error: "visitorId es requerido" }, 400);
+  const messages = await getHumanRepliesAfter(c.env.DB, { tenantId, channel: "web", chatId }, Number(c.req.query("after")) || 0);
+  return c.json({ messages });
 });
 
 // Script público servido en GET /widget.js — se embebe con:
@@ -89,7 +103,7 @@ export const WIDGET_JS = `(function () {
   function visitorId() {
     var id = localStorage.getItem(STORAGE_KEY);
     if (!id) {
-      id = "v-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+      id = "v-" + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
       localStorage.setItem(STORAGE_KEY, id);
     }
     return id;
@@ -119,6 +133,9 @@ export const WIDGET_JS = `(function () {
     ".rad-msg.user{align-self:flex-end;background:" + color + ";color:#fff;}" +
     ".rad-msg.assistant{align-self:flex-start;background:" + bubbleUser + ";color:" + text + ";}" +
     ".rad-msg.pending{opacity:0.6;}" +
+    ".rad-options{display:flex;flex-wrap:wrap;gap:6px;}" +
+    ".rad-options button{background:transparent;color:" + text + ";border:1px solid " + color + ";border-radius:16px;padding:7px 12px;cursor:pointer;font-size:0.85rem;font-family:inherit;}" +
+    ".rad-photo{max-width:100%;border-radius:10px;display:block;}" +
     "#rad-widget-form{display:flex;border-top:1px solid " + border + ";padding:10px;gap:8px;}" +
     "#rad-widget-input{flex:1;border:1px solid " + border + ";border-radius:8px;padding:8px 10px;font-size:0.88rem;" +
     "background:" + bg + ";color:" + text + ";}" +
@@ -144,6 +161,7 @@ export const WIDGET_JS = `(function () {
   btn.addEventListener("click", function () {
     open = !open;
     panel.classList.toggle("open", open);
+    if (open) poll();
   });
 
   var messagesEl = document.getElementById("rad-widget-messages");
@@ -158,24 +176,65 @@ export const WIDGET_JS = `(function () {
     return div;
   }
 
-  var form = document.getElementById("rad-widget-form");
-  var input = document.getElementById("rad-widget-input");
-  form.addEventListener("submit", function (e) {
-    e.preventDefault();
-    var text = input.value.trim();
-    if (!text) return;
-    input.value = "";
+  var LAST_KEY = "radamantisWidgetLastId:" + tenantId;
+  function lastId() { return Number(localStorage.getItem(LAST_KEY)) || 0; }
+
+  // Las respuestas de una persona se recogen consultando, solo con el chat
+  // abierto y si el visitante ya escribió algo.
+  function poll() {
+    if (!open || document.hidden || !localStorage.getItem(STORAGE_KEY)) return;
+    fetch(apiBase + "/api/widget/" + tenantId + "/messages?visitorId=" + encodeURIComponent(visitorId()) + "&after=" + lastId())
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        (data.messages || []).forEach(function (m) {
+          if (m.id <= lastId()) return;
+          localStorage.setItem(LAST_KEY, String(m.id));
+          addMessage("assistant", m.text);
+        });
+      })
+      .catch(function () {});
+  }
+  setInterval(poll, 6000);
+
+  function addReply(reply) {
+    if (reply.photoUrl) {
+      var img = document.createElement("img");
+      img.className = "rad-photo";
+      img.alt = "";
+      img.src = reply.photoUrl;
+      messagesEl.appendChild(img);
+    }
+    addMessage("assistant", reply.text);
+    if (!reply.buttons || !reply.buttons.length) return;
+    var options = document.createElement("div");
+    options.className = "rad-options";
+    reply.buttons.forEach(function (b) {
+      var option = document.createElement("button");
+      option.type = "button";
+      option.textContent = b.title;
+      option.addEventListener("click", function () { options.remove(); send(b.title, b.id); });
+      options.appendChild(option);
+    });
+    messagesEl.appendChild(options);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function send(text, payload) {
     addMessage("user", text);
     var pending = addMessage("assistant", "...");
     pending.classList.add("pending");
-
     fetch(apiBase + "/api/widget/" + tenantId + "/message", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ visitorId: visitorId(), text: text }),
+      body: JSON.stringify({ visitorId: visitorId(), text: text, payload: payload }),
     })
-      .then(function (res) { return res.json(); })
+      .then(function (res) { return res.json().then(function (data) { if (!res.ok) throw new Error(data.error); return data; }); })
       .then(function (data) {
+        if (data.replies && data.replies.length) {
+          pending.remove();
+          data.replies.forEach(addReply);
+          return;
+        }
         pending.classList.remove("pending");
         pending.textContent = data.replyText || "Gracias por tu mensaje, en un momento te atendemos.";
       })
@@ -183,6 +242,16 @@ export const WIDGET_JS = `(function () {
         pending.classList.remove("pending");
         pending.textContent = "No pudimos enviar tu mensaje. Intenta de nuevo en un momento.";
       });
+  }
+
+  var form = document.getElementById("rad-widget-form");
+  var input = document.getElementById("rad-widget-input");
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    send(text);
   });
 })();
 `;

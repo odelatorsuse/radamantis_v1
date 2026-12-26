@@ -1,5 +1,6 @@
 import { getMostRecentFollowedUpAppointment, recordAppointmentFeedback, type AppointmentRef } from "./appointments";
 import type { ToolDefinition } from "../llm/provider";
+import { markContactAsClient } from "../crm/contacts";
 import { notifyBusinessOwner } from "../vigilante";
 
 // Etapa 10 (unifica no-shows + encuesta de satisfacción + reseñas, D
@@ -48,6 +49,7 @@ export async function executeFeedbackTool(db: D1Database, ref: AppointmentRef, r
   }
 
   await recordAppointmentFeedback(db, appointmentId, { attended: args.attended, rating: args.rating, comment: args.comment });
+  if (args.attended) await markContactAsClient(db, ref);
 
   // Calificación baja (1-3, decidido con Oscar) -> avisa al dueño en vez de
   // pedir reseña — reutiliza Vigilante, mismo canal/chat_id de alertas.

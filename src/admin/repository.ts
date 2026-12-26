@@ -281,6 +281,19 @@ const TENANT_SCOPED_TABLES = [
   // categoría (día/chat) y reglas (# de rondas) — también tenant-scoped.
   "padel_categories",
   "padel_settings",
+  // CRM (migración 0037).
+  "contact_tags",
+  "contact_fields",
+  "contact_notes",
+  "flow_runs",
+  "flows",
+  "broadcast_recipients",
+  "broadcasts",
+  "appointment_reminders",
+  "crm_settings",
+  "wa_templates",
+  "pending_connections",
+  "contacts",
 ];
 
 export async function deleteTenant(db: D1Database, vectorize: VectorizeIndex, tenantId: string): Promise<void> {

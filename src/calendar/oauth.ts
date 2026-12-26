@@ -12,7 +12,7 @@ interface GoogleTokenResponse {
   error_description?: string;
 }
 
-export function buildGoogleAuthUrl(clientId: string, redirectUri: string, tenantId: string): string {
+export function buildGoogleAuthUrl(clientId: string, redirectUri: string, state: string): string {
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
@@ -20,7 +20,7 @@ export function buildGoogleAuthUrl(clientId: string, redirectUri: string, tenant
     scope: CALENDAR_SCOPE,
     access_type: "offline",
     prompt: "consent",
-    state: tenantId,
+    state,
   });
   return `${GOOGLE_AUTH_URL}?${params.toString()}`;
 }

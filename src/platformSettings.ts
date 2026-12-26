@@ -8,22 +8,30 @@ export interface PlatformSettings {
   metaAppId: string | null;
   metaAppSecret: string | null;
   metaVerifyToken: string | null;
+  // Configuraciones de Facebook Login for Business: la del registro de
+  // WhatsApp y, opcional, la de Páginas e Instagram.
+  metaWhatsappConfigId: string | null;
+  metaPagesConfigId: string | null;
 }
 
 interface PlatformSettingsRow {
   meta_app_id: string | null;
   meta_app_secret: string | null;
   meta_verify_token: string | null;
+  meta_whatsapp_config_id: string | null;
+  meta_pages_config_id: string | null;
 }
 
 export async function getPlatformSettings(db: D1Database): Promise<PlatformSettings> {
   const row = await db
-    .prepare("SELECT meta_app_id, meta_app_secret, meta_verify_token FROM platform_settings WHERE id = 1")
+    .prepare("SELECT meta_app_id, meta_app_secret, meta_verify_token, meta_whatsapp_config_id, meta_pages_config_id FROM platform_settings WHERE id = 1")
     .first<PlatformSettingsRow>();
   return {
     metaAppId: row?.meta_app_id ?? null,
     metaAppSecret: row?.meta_app_secret ?? null,
     metaVerifyToken: row?.meta_verify_token ?? null,
+    metaWhatsappConfigId: row?.meta_whatsapp_config_id ?? null,
+    metaPagesConfigId: row?.meta_pages_config_id ?? null,
   };
 }
 
@@ -35,10 +43,11 @@ export async function upsertPlatformSettings(db: D1Database, patch: Partial<Plat
   const next = { ...current, ...patch };
   await db
     .prepare(
-      `INSERT INTO platform_settings (id, meta_app_id, meta_app_secret, meta_verify_token, updated_at)
-       VALUES (1, ?, ?, ?, datetime('now'))
-       ON CONFLICT (id) DO UPDATE SET meta_app_id = excluded.meta_app_id, meta_app_secret = excluded.meta_app_secret, meta_verify_token = excluded.meta_verify_token, updated_at = excluded.updated_at`,
+      `INSERT INTO platform_settings (id, meta_app_id, meta_app_secret, meta_verify_token, meta_whatsapp_config_id, meta_pages_config_id, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, datetime('now'))
+       ON CONFLICT (id) DO UPDATE SET meta_app_id = excluded.meta_app_id, meta_app_secret = excluded.meta_app_secret, meta_verify_token = excluded.meta_verify_token,
+         meta_whatsapp_config_id = excluded.meta_whatsapp_config_id, meta_pages_config_id = excluded.meta_pages_config_id, updated_at = excluded.updated_at`,
     )
-    .bind(next.metaAppId, next.metaAppSecret, next.metaVerifyToken)
+    .bind(next.metaAppId, next.metaAppSecret, next.metaVerifyToken, next.metaWhatsappConfigId, next.metaPagesConfigId)
     .run();
 }

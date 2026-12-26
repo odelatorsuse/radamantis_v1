@@ -1,5 +1,10 @@
 import { buildAppointmentFollowUpMessage, getDueNoShowFollowups, markNoShowFollowupSent } from "./calendar/appointments";
 import { getChannelProvider } from "./channels/registry";
+import { getContactByRef, getFields } from "./crm/contacts";
+import { deliver } from "./crm/outbound";
+import { appointmentVars } from "./crm/reminders";
+import { getCrmSettings } from "./crm/settings";
+import { FOLLOWUP_TEXT } from "./crm/templates";
 import { appendMessage } from "./messages";
 import { getChannelExternalId, getTenantSettings } from "./tenants";
 
@@ -39,6 +44,24 @@ export async function runNoShowSweep(db: D1Database, now: Date = new Date()): Pr
         getTenantName(db, appt.tenantId),
       ]);
       const message = buildAppointmentFollowUpMessage(tenantName, appt, tenantSettings.timezone);
+
+      // Con ficha de contacto el envío pasa por el CRM, que respeta la ventana
+      // de 24 h de Meta y usa la plantilla aprobada si hace falta.
+      const contact = await getContactByRef(db, { tenantId: appt.tenantId, channel: appt.channel, chatId: appt.chatId });
+      if (contact) {
+        const [fields, crm] = await Promise.all([getFields(db, contact.id), getCrmSettings(db, appt.tenantId)]);
+        const vars = {
+          contact: { ...contact, name: contact.name ?? appt.attendeeName },
+          fields,
+          businessName: tenantName,
+          extra: appointmentVars(appt.startUtc, tenantSettings.timezone, null),
+        };
+        const sent = await deliver(db, contact, { text: message, template: crm.followupTemplate, source: FOLLOWUP_TEXT }, { sentBy: "reminder", marketing: false, vars });
+        if (!sent.ok) throw new Error(sent.reason);
+        await markNoShowFollowupSent(db, appt.id);
+        result.sent += 1;
+        continue;
+      }
 
       const provider = getChannelProvider(appt.channel);
       if (!provider) throw new Error(`Canal "${appt.channel}" no soportado para seguimiento de no-shows todavía`);

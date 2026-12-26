@@ -23,6 +23,7 @@ describe("extractIncomingMessage", () => {
       chatType: "group",
       senderId: 777,
       senderName: "Ana",
+      profileName: "Ana",
       text: "me apunto",
     });
   });

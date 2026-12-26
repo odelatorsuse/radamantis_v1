@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { getChannelProvider } from "../channels/registry";
 import { createCatalogItem, deleteCatalogItem, listCatalogItems, updateCatalogItem } from "../catalog";
+import { crmApp } from "../crm/routes";
 import { createHandoff, isPaused, resolveHandoffByRef } from "../handoff";
 import { appendMessage, getHistory } from "../messages";
 import {
@@ -52,6 +53,7 @@ import {
   setReviewLink,
   setStaffMembers,
 } from "./repository";
+import { channelApp } from "./channelRoutes";
 import { createSessionToken, verifySessionToken } from "./session";
 
 interface Env {
@@ -59,6 +61,9 @@ interface Env {
   CLIENT_SESSION_SECRET: string;
   VECTORIZE: VectorizeIndex;
   OPENAI_API_KEY: string;
+  ADMIN_SESSION_SECRET: string;
+  GOOGLE_OAUTH_CLIENT_ID: string;
+  TELEGRAM_WEBHOOK_SECRET: string;
 }
 
 // D10: consola del cliente — auth propia por tenant, separada del
@@ -88,6 +93,9 @@ clientApp.use("*", async (c, next) => {
   c.set("tenantId", session.tenantId);
   await next();
 });
+
+clientApp.route("/crm", crmApp);
+clientApp.route("/channels", channelApp);
 
 // Backlog de Agencia: Oscar detectó que /console mostraba las mismas
 // pestañas a TODOS los tenants sin importar su giro (ej. "Torneos" para un
@@ -366,8 +374,12 @@ clientApp.put("/handoff-keywords", async (c) => {
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 clientApp.get("/branding", async (c) => {
-  const settings = await getTenantSettings(c.env.DB, c.get("tenantId"));
-  return c.json({ brandName: settings.brandName, brandLogoUrl: settings.brandLogoUrl, brandColor: settings.brandColor });
+  const tenantId = c.get("tenantId");
+  const [settings, tenant] = await Promise.all([
+    getTenantSettings(c.env.DB, tenantId),
+    c.env.DB.prepare("SELECT name FROM tenants WHERE id = ?").bind(tenantId).first<{ name: string }>(),
+  ]);
+  return c.json({ tenantName: tenant?.name ?? tenantId, brandName: settings.brandName, brandLogoUrl: settings.brandLogoUrl, brandColor: settings.brandColor });
 });
 
 clientApp.put("/branding", async (c) => {

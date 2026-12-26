@@ -1,5 +1,6 @@
-import { sendWhatsAppMessage, sendWhatsAppPhoto, subscribeWabaToApp } from "./meta";
-import type { ChannelProvider, WebhookRegistrationResult } from "./provider";
+import { checkWhatsAppStatus, fetchWhatsAppMedia, getPhoneNumber, phoneLabel, sendWhatsAppButtons, sendWhatsAppMessage, sendWhatsAppPhoto, sendWhatsAppTemplate, subscribeWabaToApp, unsubscribeWaba } from "./whatsappApi";
+import { META_POLICY } from "./meta";
+import { ConnectionError, type ChannelProvider, type WebhookRegistrationResult } from "./provider";
 
 // Backlog de Agencia (WhatsApp, "listo para todos los tipos de clientes, no
 // solo pádel"): a diferencia de Facebook/Instagram (external_id = un solo
@@ -34,9 +35,39 @@ export function parseWhatsAppExternalId(externalId: string): WhatsAppCredentials
 export const whatsappChannelProvider: ChannelProvider = {
   channel: "whatsapp",
   displayName: "WhatsApp",
-  async sendMessage(externalId, chatId, text) {
+  policy: { ...META_POLICY, marketingOptIn: true },
+  connect: {
+    kind: "whatsapp_signup",
+    steps: [
+      "Entra a business.facebook.com, en Configuración, Cuentas, Cuentas de WhatsApp.",
+      "Copia el identificador de la cuenta y el del número de teléfono (Administrador de WhatsApp, Configuración de la API).",
+      "Genera un token permanente en Usuarios del sistema con los permisos whatsapp_business_messaging y whatsapp_business_management.",
+    ],
+    fields: [
+      { key: "phoneNumberId", label: "Identificador del número (Phone Number ID)" },
+      { key: "wabaId", label: "Identificador de la cuenta (WABA ID)" },
+      { key: "accessToken", label: "Token permanente", secret: true },
+    ],
+    async prepare({ phoneNumberId = "", wabaId = "", accessToken = "" }) {
+      const creds = { phoneNumberId: phoneNumberId.trim(), wabaId: wabaId.trim(), accessToken: accessToken.trim() };
+      if (!/^\d+$/.test(creds.phoneNumberId) || !/^\d+$/.test(creds.wabaId) || !creds.accessToken || creds.accessToken.includes("|")) {
+        throw new ConnectionError("Revisa los datos: los dos identificadores son solo números y el token no lleva espacios");
+      }
+      const phone = await getPhoneNumber(creds.phoneNumberId, creds.accessToken);
+      return { externalId: buildWhatsAppExternalId(creds), routeKey: creds.phoneNumberId, label: phoneLabel(phone) };
+    },
+  },
+  sendMessage(externalId, chatId, text) {
     const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);
-    await sendWhatsAppMessage(phoneNumberId, accessToken, chatId, text);
+    return sendWhatsAppMessage(phoneNumberId, accessToken, chatId, text);
+  },
+  sendButtons(externalId, chatId, text, buttons) {
+    const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);
+    return sendWhatsAppButtons(phoneNumberId, accessToken, chatId, text, buttons);
+  },
+  sendTemplate(externalId, chatId, template) {
+    const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);
+    return sendWhatsAppTemplate(phoneNumberId, accessToken, chatId, template);
   },
   async sendPhoto(externalId, chatId, photoUrl, caption) {
     const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);
@@ -47,4 +78,13 @@ export const whatsappChannelProvider: ChannelProvider = {
     if (!wabaId) return { ok: false, error: "Falta el WABA ID" };
     return subscribeWabaToApp(wabaId, accessToken);
   },
+  async unregisterWebhook(externalId) {
+    const { accessToken, wabaId } = parseWhatsAppExternalId(externalId);
+    await unsubscribeWaba(wabaId, accessToken);
+  },
+  checkStatus(externalId) {
+    const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);
+    return checkWhatsAppStatus(phoneNumberId, accessToken);
+  },
+  fetchMedia: (externalId, ref) => fetchWhatsAppMedia(parseWhatsAppExternalId(externalId).accessToken, ref),
 };

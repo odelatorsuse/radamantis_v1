@@ -2,7 +2,7 @@ import { getPlatformSettings } from "../platformSettings";
 import { getChannelProvider, listSupportedChannels } from "./registry";
 import { ConnectionError, type ChannelField, type PreparedConnection } from "./provider";
 import { buildWhatsAppExternalId, parseWhatsAppExternalId } from "./whatsapp";
-import { exchangeSignupCode, listAuthorizedWabas, listPhoneNumbers, phoneLabel, registerPhoneNumber, requestAppSync } from "./whatsappApi";
+import { exchangeSignupCode, listAuthorizedWabas, listPhoneNumbers, phoneLabel, registerPhoneNumber, requestAppSync, requestPermanentSignupToken } from "./whatsappApi";
 import type { ConnectedPage } from "./metaOauth";
 
 // Alta y baja de canales por el propio negocio. El tenantId viene siempre de
@@ -137,8 +137,10 @@ export interface SignupResult {
 export async function connectWhatsAppSignup(db: D1Database, tenantId: string, input: SignupResult, origin: string): Promise<ConnectOutcome> {
   const { metaAppId, metaAppSecret } = await getPlatformSettings(db);
   if (!metaAppId || !metaAppSecret) throw new ConnectionError("Falta configurar la App de Meta. Avísale a tu proveedor");
-  const accessToken = await exchangeSignupCode(metaAppId, metaAppSecret, input.code);
-  const authorized = await listAuthorizedWabas(metaAppId, metaAppSecret, accessToken);
+  const signupToken = await exchangeSignupCode(metaAppId, metaAppSecret, input.code);
+  const authorized = await listAuthorizedWabas(metaAppId, metaAppSecret, signupToken);
+  const permanentToken = await requestPermanentSignupToken(metaAppSecret, signupToken);
+  const accessToken = permanentToken ?? signupToken;
   const wabaId = input.wabaId && authorized.includes(input.wabaId) ? input.wabaId : authorized[0];
   if (!wabaId) throw new ConnectionError("No autorizaste ninguna cuenta de WhatsApp. Inténtalo de nuevo y elige tu cuenta");
   const phones = await listPhoneNumbers(wabaId, accessToken);
@@ -151,7 +153,7 @@ export async function connectWhatsAppSignup(db: D1Database, tenantId: string, in
   const externalId = buildWhatsAppExternalId({ phoneNumberId: phone.id, accessToken, wabaId });
   const label = phoneLabel(phone);
   await saveConnection(db, tenantId, "whatsapp", { externalId, routeKey: phone.id, label });
-  const problem = await subscribe(db, tenantId, "whatsapp", externalId, origin, "");
+  const problem = (await subscribe(db, tenantId, "whatsapp", externalId, origin, "")) ?? (permanentToken ? null : await warnExpiringToken(db, tenantId));
   if (input.sharedWithApp || phone.is_on_biz_app) {
     await requestAppSync(phone.id, accessToken);
     return { label, problem };
@@ -159,6 +161,13 @@ export async function connectWhatsAppSignup(db: D1Database, tenantId: string, in
   if (phone.platform_type === "CLOUD_API" && phone.status === "CONNECTED") return { label, problem };
   const registration = await registerWhatsAppNumber(db, tenantId, randomPin());
   return { label, ...registration, problem: registration.problem ?? problem };
+}
+
+export const EXPIRING_TOKEN_PROBLEM = "Conectado, pero Meta dio un acceso que vence en 60 días. Vuelve a conectar WhatsApp antes de esa fecha";
+
+async function warnExpiringToken(db: D1Database, tenantId: string): Promise<string> {
+  await setConnectionProblem(db, tenantId, "whatsapp", EXPIRING_TOKEN_PROBLEM);
+  return EXPIRING_TOKEN_PROBLEM;
 }
 
 export async function registerWhatsAppNumber(db: D1Database, tenantId: string, pin: string): Promise<{ problem: string | null; needsPin?: boolean }> {

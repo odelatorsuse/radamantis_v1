@@ -58,3 +58,44 @@ describe("whatsappChannelProvider.registerWebhook", () => {
     expect(result.ok).toBe(false);
   });
 });
+
+describe("requestPermanentSignupToken", () => {
+  it("pide a Meta un token del usuario del sistema sin vencimiento, con appsecret_proof", async () => {
+    const { requestPermanentSignupToken, appSecretProof } = await import("../src/channels/whatsappApi");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ client_business_id: "biz-9", id: "x" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: "permanent-token" }) });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(requestPermanentSignupToken("secret", "signup-token")).resolves.toBe("permanent-token");
+
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toContain("/biz-9/system_user_access_tokens?appsecret_proof=");
+    expect(url).toContain(await appSecretProof("secret", "signup-token"));
+    expect(url).not.toContain("set_token_expires_in_60_days");
+    expect(url).not.toContain("signup-token");
+    expect(init.method).toBe("POST");
+    expect(init.headers.Authorization).toBe("Bearer signup-token");
+  });
+
+  it("devuelve null si Meta lo rechaza, para seguir con el token original", async () => {
+    const { requestPermanentSignupToken } = await import("../src/channels/whatsappApi");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: { message: "Falta business_management", code: 200 } }) }),
+    );
+    await expect(requestPermanentSignupToken("secret", "signup-token")).resolves.toBeNull();
+  });
+});
+
+describe("appSecretProof", () => {
+  it("es el HMAC-SHA256 en hexadecimal", async () => {
+    const { appSecretProof } = await import("../src/channels/whatsappApi");
+    // HMAC-SHA256(key="key", "The quick brown fox jumps over the lazy dog")
+    await expect(appSecretProof("key", "The quick brown fox jumps over the lazy dog")).resolves.toBe(
+      "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8",
+    );
+  });
+});

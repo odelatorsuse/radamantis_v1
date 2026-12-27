@@ -125,6 +125,34 @@ export async function exchangeSignupCode(appId: string, appSecret: string, code:
   return (await graph<{ access_token: string }>(`/oauth/access_token?${params}`, null)).access_token;
 }
 
+// La configuración de Embedded Signup que Meta ofrece como plantilla entrega
+// un token que vence a los 60 días. Con ese mismo token se pide a Meta uno del
+// usuario del sistema del cliente sin la marca de 60 días, que no vence. Si
+// Meta lo rechaza, se sigue con el original y quien llama avisa.
+export async function requestPermanentSignupToken(appSecret: string, token: string): Promise<string | null> {
+  try {
+    const { client_business_id: businessId } = await graph<{ client_business_id?: string }>("/me?fields=client_business_id", token);
+    if (!businessId) return null;
+    const proof = await appSecretProof(appSecret, token);
+    const { access_token } = await graph<{ access_token?: string }>(
+      `/${encodeURIComponent(businessId)}/system_user_access_tokens?appsecret_proof=${proof}`,
+      token,
+      { method: "POST" },
+    );
+    return access_token ?? null;
+  } catch (err) {
+    console.error("Meta no dio un token permanente de WhatsApp:", (err as Error).message);
+    return null;
+  }
+}
+
+// appsecret_proof: HMAC-SHA256 del token con el App Secret, en hexadecimal.
+export async function appSecretProof(appSecret: string, token: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(appSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(token));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 // Qué cuentas de WhatsApp autorizó el dueño, por si la ventana de Meta no
 // alcanzó a informarlo.
 export async function listAuthorizedWabas(appId: string, appSecret: string, userToken: string): Promise<string[]> {

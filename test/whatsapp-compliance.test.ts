@@ -296,6 +296,8 @@ describe("conectar canales desde la consola", () => {
   const configure = () => db.prepare("UPDATE platform_settings SET meta_app_id = 'app', meta_app_secret = 'sec', meta_whatsapp_config_id = 'cfg'").run();
   const signup = (over: Record<string, unknown> = {}) => ({
     "GET /oauth/access_token": { access_token: "nuevo" },
+    "GET /me": { client_business_id: "b1" },
+    "POST /b1/system_user_access_tokens": { access_token: "permanente" },
     "GET /debug_token": { data: { granular_scopes: [{ scope: "whatsapp_business_management", target_ids: ["777"] }] } },
     "GET /777/phone_numbers": { data: [{ id: `88${n}`, display_phone_number: "+52 55 1111 2222", verified_name: "Vet", platform_type: "NOT_APPLICABLE", status: "PENDING" }] },
     ...over,
@@ -309,8 +311,19 @@ describe("conectar canales desde la consola", () => {
     const res = await api("POST", "/channels/whatsapp/signup", { code: "c", wabaId: "999" });
     expect(res.json).toMatchObject({ label: "Vet · +52 55 1111 2222", problem: null });
     expect(JSON.stringify(res.json)).not.toContain("nuevo");
-    expect(await binding()).toMatchObject({ external_id: `88${n}|nuevo|777`, route_key: `88${n}`, pin: expect.stringMatching(/^\d{6}$/) });
+    expect(JSON.stringify(res.json)).not.toContain("permanente");
+    // Se guarda el token sin vencimiento, no el de 60 días que da la plantilla de Meta.
+    expect(await binding()).toMatchObject({ external_id: `88${n}|permanente|777`, route_key: `88${n}`, pin: expect.stringMatching(/^\d{6}$/) });
     expect(calls.map((c) => c.path)).toEqual(expect.arrayContaining(["/777/subscribed_apps", `/88${n}/register`]));
+  });
+
+  it("si Meta no da un token sin vencimiento, conecta con el de 60 días y lo avisa", async () => {
+    await configure();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    meta(signup({ "POST /b1/system_user_access_tokens": graphError(200) }));
+    const res = await api("POST", "/channels/whatsapp/signup", { code: "c", sharedWithApp: true });
+    expect(res.json.problem).toMatch(/vence en 60 días/);
+    expect(await binding()).toMatchObject({ external_id: `88${n}|nuevo|777`, last_error: expect.stringMatching(/60 días/) });
   });
 
   it("número compartido con el teléfono: no se vuelve a registrar", async () => {

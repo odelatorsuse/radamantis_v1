@@ -847,7 +847,7 @@ export const CONSOLE_HTML = `<!DOCTYPE html>
     });
   }
 
-  var CHANNEL_DISPLAY_NAMES = { telegram: "Telegram", whatsapp: "WhatsApp", facebook: "Facebook Messenger", instagram: "Instagram", web: "Sitio web" };
+  var CHANNEL_DISPLAY_NAMES = { telegram: "Telegram", whatsapp: "WhatsApp", whatsapp_qr: "WhatsApp (QR)", facebook: "Facebook Messenger", instagram: "Instagram", web: "Sitio web" };
 
   function loadHealth() {
     api("/health").then(function (data) {

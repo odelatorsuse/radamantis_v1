@@ -31,6 +31,7 @@ import { connectApp } from "./connectLink";
 import { verifyOAuthState } from "./session";
 import { cancelledLoginLocation, completeGoogleLogin, readLoginState } from "./admin/googleLogin";
 import { WIDGET_JS, widgetApp } from "./widget";
+import { getQrGateway, handleQrWebhook, QR_WEBHOOK_PATH, SIGNATURE_HEADER, verifyQrSignature } from "./whatsappQr";
 
 interface Env {
   DB: D1Database;
@@ -354,6 +355,21 @@ app.post("/webhook/meta", async (c) => {
   if (!valid) return c.text("Unauthorized", 401);
 
   await handleMetaWebhook(c.env, JSON.parse(rawBody) as { object?: string });
+  return c.text("ok");
+});
+
+// WhatsApp por QR (prueba, no oficial): avisos firmados del gateway propio
+// (carpeta gateway/). 5xx hace que el gateway reintente.
+app.post(QR_WEBHOOK_PATH, async (c) => {
+  const rawBody = await c.req.text();
+  const gateway = await getQrGateway(c.env.DB);
+  if (!gateway || !(await verifyQrSignature(gateway.webhookSecret, rawBody, c.req.header(SIGNATURE_HEADER)))) return c.text("Unauthorized", 401);
+  try {
+    await handleQrWebhook(c.env, JSON.parse(rawBody));
+  } catch (err) {
+    console.error("Aviso de WhatsApp por QR:", err);
+    return c.text("retry", 503);
+  }
   return c.text("ok");
 });
 

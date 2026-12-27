@@ -46,7 +46,7 @@
     return shortDate(value);
   }
 
-  const CHANNELS = { telegram: "Telegram", whatsapp: "WhatsApp", facebook: "Messenger", instagram: "Instagram", web: "Sitio web" };
+  const CHANNELS = { telegram: "Telegram", whatsapp: "WhatsApp", whatsapp_qr: "WhatsApp (QR)", facebook: "Messenger", instagram: "Instagram", web: "Sitio web" };
   const channelName = (id) => CHANNELS[id] || id;
   const contactName = (c) => c.name || c.phone || `Contacto ${String(c.chatId).slice(-6)}`;
   const since = (value) => (Date.now() - parseDate(value) < 60000 ? "ahora" : `hace ${ago(value)}`);

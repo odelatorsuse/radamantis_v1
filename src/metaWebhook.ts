@@ -70,7 +70,8 @@ export async function cleanWebhookEvents(db: D1Database): Promise<void> {
   await db.prepare("DELETE FROM webhook_events WHERE created_at < datetime('now', '-3 days')").run();
 }
 
-async function handleMessage(env: Env, channel: string, msg: Incoming): Promise<void> {
+// También la usa WhatsApp por QR (src/whatsappQr.ts).
+export async function handleMessage(env: Env, channel: string, msg: Incoming): Promise<void> {
   const resolved = await resolveTenantByRouteKey(env.DB, channel, msg.routeKey);
   if (!resolved) return; // Cuenta no vinculada a ningún negocio.
   const { tenantId, verticalId } = resolved;

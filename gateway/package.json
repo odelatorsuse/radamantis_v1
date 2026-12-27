@@ -1,0 +1,26 @@
+{
+  "name": "radamantis-wa-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Conexión de WhatsApp por QR (Baileys) para Radamantis. Prueba, no es una vía oficial de Meta.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "baileys": "7.3.1",
+    "fastify": "^5.6.0",
+    "pg": "^8.13.0",
+    "pino": "^9.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

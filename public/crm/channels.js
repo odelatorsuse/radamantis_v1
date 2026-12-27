@@ -25,7 +25,7 @@
       h("div", { id: "waTemplates", style: "margin-top:26px" }),
     );
     if (cards.some((c) => c.channel === "whatsapp" && c.connected)) await paintTemplates();
-    else if (cards.some((c) => c.channel === "whatsapp" && c.available)) preloadFacebook().catch(() => {});
+    else if (state.whatsappVia === "meta") preloadFacebook().catch(() => {});
   }
   const reload = () => load().catch(fail);
 
@@ -148,7 +148,7 @@
         "div",
         { class: "c-stack" },
         h("p", { class: "c-muted" }, "Es la app oficial y gratuita de WhatsApp para negocios. Conservas tu mismo número y tus chats."),
-        stepList([...guide.steps, "Vuelve aquí y toca Conectar mi número actual."]),
+        stepList([...guide.steps, "Vuelve aquí y conecta tu número."]),
         h("ul", { class: "c-muted" }, guide.notes.map((note) => h("li", {}, note))),
         h(
           "div",
@@ -160,7 +160,25 @@
     );
   }
 
+  // Con Kapso se conecta en la misma página que se manda por enlace.
+  const kapsoForm = (c) =>
+    modal("Conectar WhatsApp", (close) =>
+      h(
+        "div",
+        { class: "c-stack" },
+        h("p", {}, "Conservas tu número y tus chats, y sigues contestando desde tu teléfono. Si contestas tú, el asistente se calla en ese chat."),
+        h("p", { class: "c-muted" }, "Hazlo desde una computadora, con tu teléfono a la mano. ¿Usas WhatsApp normal? Primero pasa tu número a WhatsApp Business."),
+        h(
+          "div",
+          { class: "c-row" },
+          button("Conectar mi número", async () => (await openLogin("/channels/whatsapp/connect-url"), close()), "btn-primary"),
+          button("Ver cómo pasarlo", () => (close(), moveToBusiness(c))),
+        ),
+      ),
+    );
+
   function whatsappForm(c) {
+    if (state.whatsappVia === "kapso") return kapsoForm(c);
     preloadFacebook().catch(() => {});
     modal("Conectar WhatsApp", (close) =>
       h(

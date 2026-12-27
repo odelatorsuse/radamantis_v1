@@ -1,4 +1,5 @@
-import { graph, graphErrorText } from "./graph";
+import { graph, graphErrorText, kapsoKeyOf } from "./graph";
+import { getKapsoNumber, kapsoMediaUrl } from "./kapso";
 import type { IncomingMedia } from "./meta";
 import type { ChannelButton, ChannelStatus, ChannelTemplate, SendReceipt, WebhookRegistrationResult } from "./provider";
 
@@ -54,7 +55,13 @@ export function sendWhatsAppTemplate(phoneNumberId: string, accessToken: string,
   });
 }
 
-export async function fetchWhatsAppMedia(accessToken: string, mediaId: string): Promise<{ data: ArrayBuffer; mimeType: string }> {
+export async function fetchWhatsAppMedia(phoneNumberId: string, accessToken: string, mediaId: string): Promise<{ data: ArrayBuffer; mimeType: string }> {
+  if (kapsoKeyOf(accessToken)) {
+    const { url, mimeType } = await kapsoMediaUrl(accessToken, phoneNumberId, mediaId);
+    const file = await fetch(url);
+    if (!file.ok) throw new Error(`Kapso no entregó el archivo: ${file.status}`);
+    return { data: await file.arrayBuffer(), mimeType: mimeType ?? "application/octet-stream" };
+  }
   const media = await graph<{ url: string; mime_type?: string }>(`/${encodeURIComponent(mediaId)}`, accessToken);
   const res = await fetch(media.url, { headers: { Authorization: `Bearer ${accessToken}`, "User-Agent": "radamantis" } });
   if (!res.ok) throw new Error(`WhatsApp no entregó el archivo: ${res.status}`);
@@ -192,7 +199,8 @@ export const unsubscribeWaba = (wabaId: string, accessToken: string): Promise<un
 const QUALITY: Record<string, string> = { GREEN: "alta", YELLOW: "media", RED: "baja" };
 
 export async function checkWhatsAppStatus(phoneNumberId: string, accessToken: string): Promise<ChannelStatus> {
-  const phone = await getPhoneNumber(phoneNumberId, accessToken);
+  const kapsoKey = kapsoKeyOf(accessToken);
+  const phone = kapsoKey ? await getKapsoNumber(kapsoKey, phoneNumberId) : await getPhoneNumber(phoneNumberId, accessToken);
   const quality = QUALITY[phone.quality_rating ?? ""];
   const connected = !phone.status || phone.status === "CONNECTED";
   return {

@@ -54,6 +54,16 @@ Camino principal: `/admin`, detalle del tenant, Conectores, WhatsApp, "Crear enl
 - El número sigue vivo en el teléfono (`is_on_biz_app`): no se registra de nuevo y se pide la sincronización a Meta (`requestAppSync`), obligatoria en las primeras 24 h. Los contactos y el historial del teléfono no se importan.
 - Meta exige ser Tech Provider: empresa verificada y acceso avanzado aprobado.
 
+### WhatsApp por Kapso
+
+Oscar no puede verificar una empresa ante Meta, así que WhatsApp se conecta con un intermediario (decisión de Oscar, 2026-12-26). Con la llave guardada en Plataforma, los enlaces usan Kapso; sin ella, el registro directo de Meta de arriba.
+
+- `src/channels/kapso.ts` crea el cliente (`external_customer_id` = tenant) y su enlace en español, solo con número compartido con la app. Al volver, Radamantis le pregunta a Kapso qué número quedó; no cree lo que traiga la URL.
+- En `channel_bindings` se guarda `número|kapso|cuenta`. La llave es de toda la plataforma: `getChannelExternalId` la pone al leer, y `graph()` manda esas llamadas a la dirección de Kapso.
+- Los avisos llegan a `/webhook/kapso` con el mismo contenido que manda Meta, firmados con un secreto que genera Radamantis.
+- Desconectar el canal o borrar el cliente quita el número de Kapso, porque cobra por número conectado.
+- Escrito con la documentación de Kapso; sin probar contra su servicio real.
+
 Pendiente: Instagram sin Página de Facebook, y los avisos de torneos de pádel, que aún no usan plantilla y en WhatsApp solo llegan dentro de las 24 h.
 
 Recordatorios y plantillas de automatización arrancan apagados en todos los tenants.

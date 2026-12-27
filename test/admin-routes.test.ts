@@ -574,7 +574,7 @@ describe("adminApp platform-settings (Agencia — conectores Meta, autoservicio)
       mockEnv({ DB: mockPlatformSettingsDb(null) }),
     );
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ metaAppId: null, metaAppSecret: null, metaVerifyToken: null, metaWhatsappConfigId: null, metaPagesConfigId: null });
+    expect(await res.json()).toEqual({ metaAppId: null, metaAppSecret: null, metaVerifyToken: null, metaWhatsappConfigId: null, metaPagesConfigId: null, kapsoReady: false });
   });
 
   it("PUT /platform-settings guarda App ID/Secret/Verify Token", async () => {

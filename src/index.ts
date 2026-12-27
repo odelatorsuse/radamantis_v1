@@ -4,6 +4,7 @@ import { DASHBOARD_HTML } from "./admin/dashboardHtml";
 import { exchangeCodeForTokens } from "./calendar/oauth";
 import { saveCalendarConnection } from "./calendar/repository";
 import { connectPage, savePendingPages, takePendingPage } from "./channels/connections";
+import { verifyKapsoSignature } from "./channels/kapso";
 import { verifyMetaSignature } from "./channels/meta";
 import { exchangeCodeForUserToken, exchangeForLongLivedUserToken, listManagedPages } from "./channels/metaOauth";
 import { getPlatformSettings } from "./platformSettings";
@@ -354,6 +355,22 @@ app.post("/webhook/meta", async (c) => {
   if (!valid) return c.text("Unauthorized", 401);
 
   await handleMetaWebhook(c.env, JSON.parse(rawBody) as { object?: string });
+  return c.text("ok");
+});
+
+// WhatsApp conectado por Kapso: mismo contenido que manda Meta, firmado con
+// nuestro secreto. Kapso espera 10 s y reintenta; si el asistente tarda más,
+// se le contesta y el mensaje se termina de atender aparte.
+app.post("/webhook/kapso", async (c) => {
+  const rawBody = await c.req.text();
+  const { kapsoWebhookSecret } = await getPlatformSettings(c.env.DB);
+  if (!(await verifyKapsoSignature(kapsoWebhookSecret ?? "", rawBody, c.req.header("X-Webhook-Signature")))) return c.text("Unauthorized", 401);
+  const body = JSON.parse(rawBody) as { object?: string };
+  if (body.object !== "whatsapp_business_account") return c.text("ok");
+
+  const job = handleMetaWebhook(c.env, body);
+  c.executionCtx.waitUntil(job.catch((err) => console.error("Aviso de Kapso:", err)));
+  await Promise.race([job, new Promise((resolve) => setTimeout(resolve, 8_000))]);
   return c.text("ok");
 });
 

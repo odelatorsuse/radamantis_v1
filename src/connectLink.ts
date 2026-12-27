@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import qrcode from "qrcode-generator";
-import { connectWhatsAppSignup } from "./channels/connections";
+import { connectWhatsAppSignup, finishKapsoConnection, startKapsoConnection } from "./channels/connections";
 import { GRAPH_API_VERSION, GraphError } from "./channels/graph";
 import { ConnectionError } from "./channels/provider";
-import { getPlatformSettings } from "./platformSettings";
+import { getPlatformSettings, whatsappRoute } from "./platformSettings";
 import { createSignedToken, verifySignedToken } from "./session";
 import { getTenantSettings } from "./tenants";
 
@@ -75,17 +75,28 @@ connectApp.get("/", async (c) => {
     connected: current !== null,
     label: current?.label ?? null,
     problem: current?.last_error ?? null,
-    available: Boolean(platform.metaAppId && platform.metaAppSecret && platform.metaWhatsappConfigId),
+    available: whatsappRoute(platform) !== null,
+    via: whatsappRoute(platform),
     // Públicos por diseño: el SDK de Meta los usa en el navegador.
     meta: { appId: platform.metaAppId, whatsappConfigId: platform.metaWhatsappConfigId, version: GRAPH_API_VERSION },
   });
 });
 
+// Un enlace reenviado no debe poder cambiar un número que ya funciona.
+connectApp.on("POST", ["/whatsapp", "/kapso", "/kapso/finish"], async (c, next) => {
+  const current = await connection(c.env.DB, c.get("tenantId"));
+  if (current && !current.last_error) return c.json({ error: "Este negocio ya tiene su WhatsApp conectado" }, 409);
+  await next();
+});
+
+connectApp.post("/kapso", async (c) =>
+  c.json({ url: await startKapsoConnection(c.env.DB, { id: c.get("tenantId"), name: c.get("tenantName") }, `${new URL(c.req.url).origin}/conectar/`) }),
+);
+
+connectApp.post("/kapso/finish", async (c) => c.json((await finishKapsoConnection(c.env.DB, c.get("tenantId"), new URL(c.req.url).origin)) ?? { pending: true }));
+
 connectApp.post("/whatsapp", async (c) => {
   const tenantId = c.get("tenantId");
-  // Un enlace reenviado no debe poder cambiar un número que ya funciona.
-  const current = await connection(c.env.DB, tenantId);
-  if (current && !current.last_error) return c.json({ error: "Este negocio ya tiene su WhatsApp conectado" }, 409);
   const body = await c.req.json<{ code?: string; wabaId?: string; phoneNumberId?: string; sharedWithApp?: boolean }>();
   if (!body.code) return c.json({ error: "Meta no devolvió la autorización. Inténtalo de nuevo" }, 400);
   return c.json(

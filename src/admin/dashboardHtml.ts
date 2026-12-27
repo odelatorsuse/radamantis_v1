@@ -672,6 +672,19 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     </div>
     <p class="hint">Credenciales compartidas por TODOS los tenants — se configuran una sola vez aquí, nunca por cliente. Cada cliente conecta después sus propias cuentas desde su consola, en "Canales". Para WhatsApp también puedes mandarle un enlace desde el detalle del tenant, en "Conectores".</p>
 
+    <h2 class="section-title">WhatsApp por Kapso</h2>
+    <div class="panel">
+      <p class="hint">Conecta el WhatsApp de tus clientes con la app de Meta de Kapso, sin que verifiques una empresa. Crea la llave en <a href="https://app.kapso.ai" target="_blank" rel="noopener" style="color:var(--primary-2)">app.kapso.ai</a>, en la sección de API keys de tu proyecto, y pégala aquí. Desde ese momento los enlaces de WhatsApp usan Kapso.</p>
+      <form id="kapsoForm" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:start">
+        <div class="channel-field-group" style="width:100%">
+          <label for="kapsoApiKey">Llave de API</label>
+          <input id="kapsoApiKey" type="password" autocomplete="off" required />
+        </div>
+        <button type="submit">Guardar y probar</button>
+      </form>
+      <p id="kapsoMsg" role="status"></p>
+    </div>
+
     <h2 class="section-title">
       <span style="width:16px;height:16px;display:inline-flex;vertical-align:-3px;margin-right:2px"><svg viewBox="0 0 24 24" fill="#1877F2" xmlns="http://www.w3.org/2000/svg"><path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/></svg></span>
       Meta (WhatsApp, Facebook e Instagram)
@@ -1254,8 +1267,25 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       document.getElementById("platformMetaAppSecret").value = data.metaAppSecret || "";
       document.getElementById("platformWhatsappConfigId").value = data.metaWhatsappConfigId || "";
       document.getElementById("platformPagesConfigId").value = data.metaPagesConfigId || "";
+      document.getElementById("kapsoApiKey").placeholder = data.kapsoReady ? "Guardada. Pega otra para cambiarla" : "Pega tu llave";
     });
   }
+
+  document.getElementById("kapsoForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var input = document.getElementById("kapsoApiKey");
+    var msgEl = document.getElementById("kapsoMsg");
+    msgEl.className = "";
+    msgEl.textContent = "Probando la llave…";
+    api("/platform-settings/kapso", { method: "PUT", body: JSON.stringify({ apiKey: input.value }) })
+      .then(function () {
+        input.value = "";
+        input.placeholder = "Guardada. Pega otra para cambiarla";
+        msgEl.className = "success-msg";
+        msgEl.textContent = "Kapso aceptó la llave. Ya puedes crear enlaces de WhatsApp.";
+      })
+      .catch(function (err) { msgEl.className = "error"; msgEl.textContent = err.message; });
+  });
 
   document.getElementById("copyWebhookUrlBtn").addEventListener("click", function () {
     var input = document.getElementById("platformWebhookUrl");
@@ -1572,6 +1602,11 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         tokenInput.disabled = !isAdmin();
         row.appendChild(icon);
         row.appendChild(label);
+        if (ch.channel === "whatsapp" && ch.external_id.indexOf("|kapso|") > 0) {
+          row.appendChild(el("span", null, "Conectado por Kapso, número " + ch.route_key));
+          channelsList.appendChild(row);
+          return;
+        }
         if (routeKeyInput) row.appendChild(routeKeyInput);
         row.appendChild(tokenInput);
         if (!isAdmin()) { channelsList.appendChild(row); return; }
@@ -2354,7 +2389,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     var side = el("div");
     side.style.cssText = "flex:1;min-width:240px;display:grid;gap:10px;justify-items:start";
     if (!link.ready) {
-      var warn = el("p", "error", "Este enlace todavía no va a funcionar: falta configurar la app de Meta en la pestaña Plataforma.");
+      var warn = el("p", "error", "Este enlace todavía no va a funcionar: falta la llave de Kapso o la app de Meta en la pestaña Plataforma.");
       warn.style.margin = "0";
       side.appendChild(warn);
     }

@@ -7,10 +7,12 @@ import { createAdminUser, deleteAdminUser, listAdminUsers } from "./team";
 import { DEFAULT_BUSINESS_HOURS, type WeeklyBusinessHours } from "../calendar/businessHours";
 import { buildGoogleAuthUrl } from "../calendar/oauth";
 import { deleteCalendarConnection, getCalendarConnection } from "../calendar/repository";
+import { disconnect } from "../channels/connections";
+import { checkKapsoKey, usesKapso } from "../channels/kapso";
 import { getChannelProvider, listSupportedChannels } from "../channels/registry";
 import { buildFacebookAuthUrl } from "../channels/metaOauth";
 import { buildWhatsAppExternalId } from "../channels/whatsapp";
-import { getPlatformSettings, upsertPlatformSettings } from "../platformSettings";
+import { getPlatformSettings, upsertPlatformSettings, whatsappRoute } from "../platformSettings";
 import { fetchCloudflareUsageThisMonth } from "../cloudflareAnalytics";
 import { estimateCloudflareCostUsd } from "../cloudflareCosts";
 import { createTenantUser, deleteTenantUser, getTenantUserByEmail, listTenantUsers, setStaffMembers } from "../client/repository";
@@ -140,6 +142,8 @@ adminApp.delete("/tenants/:id", requireAdmin, async (c) => {
   const tenant = await getTenantDetail(c.env.DB, tenantId);
   if (!tenant) return c.json({ error: "Tenant no encontrado" }, 404);
 
+  // Un número que se queda en Kapso se sigue cobrando.
+  if (tenant.channels.some((ch) => ch.channel === "whatsapp" && usesKapso(ch.external_id))) await disconnect(c.env.DB, tenantId, "whatsapp");
   await deleteTenant(c.env.DB, c.env.VECTORIZE, tenantId);
   await logAdminAction(c.env.DB, { tenantId: null, actor: c.get("actor"), action: "delete_tenant", details: { id: tenantId, name: tenant.name } });
   return c.json({ ok: true });
@@ -367,14 +371,32 @@ adminApp.get("/tenants/:id/channels/meta/connect-url", async (c) => {
 // CLAUDE.md), consistente con que el resto del panel ya muestra tokens
 // en texto plano.
 adminApp.get("/platform-settings", requireAdmin, async (c) => {
-  const settings = await getPlatformSettings(c.env.DB);
-  return c.json(settings);
+  // La llave de Kapso da acceso a los WhatsApp de todos: se guarda, no se muestra.
+  const { kapsoApiKey, kapsoWebhookSecret: _secret, ...settings } = await getPlatformSettings(c.env.DB);
+  return c.json({ ...settings, kapsoReady: kapsoApiKey !== null });
 });
 
 adminApp.put("/platform-settings", requireAdmin, async (c) => {
   const body = await c.req.json<Partial<{ metaAppId: string; metaAppSecret: string; metaVerifyToken: string; metaWhatsappConfigId: string; metaPagesConfigId: string }>>();
-  await upsertPlatformSettings(c.env.DB, body);
+  const { metaAppId, metaAppSecret, metaVerifyToken, metaWhatsappConfigId, metaPagesConfigId } = body;
+  const patch = { metaAppId, metaAppSecret, metaVerifyToken, metaWhatsappConfigId, metaPagesConfigId };
+  await upsertPlatformSettings(c.env.DB, Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)));
   await logAdminAction(c.env.DB, { tenantId: null, actor: c.get("actor"), action: "update_platform_settings" });
+  return c.json({ ok: true });
+});
+
+adminApp.put("/platform-settings/kapso", requireAdmin, async (c) => {
+  const apiKey = String((await c.req.json<{ apiKey?: string }>()).apiKey ?? "").trim();
+  if (!apiKey || /[\s|]/.test(apiKey)) return c.json({ error: "Pega la llave completa, sin espacios" }, 400);
+  try {
+    await checkKapsoKey(apiKey);
+  } catch (err) {
+    return c.json({ error: (err as Error).message }, 400);
+  }
+  // El secreto no cambia con la llave: los números ya conectados firman con él.
+  const { kapsoWebhookSecret } = await getPlatformSettings(c.env.DB);
+  await upsertPlatformSettings(c.env.DB, { kapsoApiKey: apiKey, kapsoWebhookSecret: kapsoWebhookSecret ?? `${crypto.randomUUID()}${crypto.randomUUID()}` });
+  await logAdminAction(c.env.DB, { tenantId: null, actor: c.get("actor"), action: "update_kapso_key" });
   return c.json({ ok: true });
 });
 
@@ -664,7 +686,7 @@ adminApp.post("/tenants/:id/connect-link", async (c) => {
   if (!(await getTenantDetail(c.env.DB, tenantId))) return c.json({ error: "Tenant no encontrado" }, 404);
   const [link, platform] = await Promise.all([createConnectLink(c.env.ADMIN_SESSION_SECRET, tenantId, new URL(c.req.url).origin), getPlatformSettings(c.env.DB)]);
   await logAdminAction(c.env.DB, { tenantId, actor: c.get("actor"), action: "create_connect_link" });
-  return c.json({ ...link, ready: Boolean(platform.metaAppId && platform.metaAppSecret && platform.metaWhatsappConfigId) });
+  return c.json({ ...link, ready: whatsappRoute(platform) !== null });
 });
 
 // Etapa Agencia (Equipo/roles): gestión del equipo interno que usa el

@@ -1,4 +1,6 @@
 import { checkWhatsAppStatus, fetchWhatsAppMedia, getPhoneNumber, phoneLabel, sendWhatsAppButtons, sendWhatsAppMessage, sendWhatsAppPhoto, sendWhatsAppTemplate, subscribeWabaToApp, unsubscribeWaba } from "./whatsappApi";
+import { kapsoKeyOf } from "./graph";
+import { deleteKapsoNumber, registerKapsoWebhook } from "./kapso";
 import { META_POLICY } from "./meta";
 import { ConnectionError, type ChannelProvider, type WebhookRegistrationResult } from "./provider";
 
@@ -73,18 +75,26 @@ export const whatsappChannelProvider: ChannelProvider = {
     const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);
     await sendWhatsAppPhoto(phoneNumberId, accessToken, chatId, photoUrl, caption);
   },
-  async registerWebhook(_origin, externalId): Promise<WebhookRegistrationResult> {
-    const { accessToken, wabaId } = parseWhatsAppExternalId(externalId);
+  async registerWebhook(origin, externalId, webhookSecret): Promise<WebhookRegistrationResult> {
+    const { phoneNumberId, accessToken, wabaId } = parseWhatsAppExternalId(externalId);
+    const kapsoKey = kapsoKeyOf(accessToken);
+    if (kapsoKey) return registerKapsoWebhook(kapsoKey, phoneNumberId, `${origin}/webhook/kapso`, webhookSecret);
     if (!wabaId) return { ok: false, error: "Falta el WABA ID" };
     return subscribeWabaToApp(wabaId, accessToken);
   },
   async unregisterWebhook(externalId) {
-    const { accessToken, wabaId } = parseWhatsAppExternalId(externalId);
+    const { phoneNumberId, accessToken, wabaId } = parseWhatsAppExternalId(externalId);
+    const kapsoKey = kapsoKeyOf(accessToken);
+    // Kapso cobra por número conectado: al desconectar se libera.
+    if (kapsoKey) return void (await deleteKapsoNumber(kapsoKey, phoneNumberId));
     await unsubscribeWaba(wabaId, accessToken);
   },
   checkStatus(externalId) {
     const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);
     return checkWhatsAppStatus(phoneNumberId, accessToken);
   },
-  fetchMedia: (externalId, ref) => fetchWhatsAppMedia(parseWhatsAppExternalId(externalId).accessToken, ref),
+  fetchMedia(externalId, ref) {
+    const { phoneNumberId, accessToken } = parseWhatsAppExternalId(externalId);
+    return fetchWhatsAppMedia(phoneNumberId, accessToken, ref);
+  },
 };

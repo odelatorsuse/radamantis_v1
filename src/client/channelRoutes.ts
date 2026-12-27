@@ -5,7 +5,8 @@ import { GRAPH_API_VERSION, GraphError } from "../channels/graph";
 import { buildFacebookAuthUrl } from "../channels/metaOauth";
 import { ConnectionError } from "../channels/provider";
 import { getChannelProvider } from "../channels/registry";
-import { getPlatformSettings } from "../platformSettings";
+import { createConnectLink } from "../connectLink";
+import { getPlatformSettings, whatsappRoute } from "../platformSettings";
 import { createOAuthState } from "../session";
 import { getChannelExternalId } from "../tenants";
 
@@ -32,6 +33,7 @@ channelApp.get("/", async (c) => {
   return c.json({
     channels,
     tenantId: c.get("tenantId"),
+    whatsappVia: whatsappRoute(platform),
     // Públicos por diseño: el SDK de Meta los usa en el navegador.
     meta: { appId: platform.metaAppId, whatsappConfigId: platform.metaWhatsappConfigId, version: GRAPH_API_VERSION },
   });
@@ -50,6 +52,9 @@ channelApp.get("/google/connect-url", async (c) => {
   const redirectUri = `${new URL(c.req.url).origin}/oauth/google/callback`;
   return c.json({ url: buildGoogleAuthUrl(c.env.GOOGLE_OAUTH_CLIENT_ID, redirectUri, await createOAuthState(c.env.ADMIN_SESSION_SECRET, c.get("tenantId"))) });
 });
+
+// Con Kapso, la consola abre la misma página que recibe el cliente por enlace.
+channelApp.get("/whatsapp/connect-url", async (c) => c.json({ url: (await createConnectLink(c.env.ADMIN_SESSION_SECRET, c.get("tenantId"), new URL(c.req.url).origin)).url }));
 
 channelApp.post("/whatsapp/signup", async (c) => {
   const body = await c.req.json<{ code?: string; wabaId?: string; phoneNumberId?: string; sharedWithApp?: boolean }>();

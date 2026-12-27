@@ -65,6 +65,8 @@ export type ChannelConnect = {
   // Un botón abre la ventana de Meta; fields queda como alternativa manual.
   | { kind: "whatsapp_signup" }
   | { kind: "facebook_login" }
+  // WhatsApp por QR (prueba): se escanea desde /admin, no desde la consola.
+  | { kind: "qr" }
 );
 
 export class ConnectionError extends Error {}

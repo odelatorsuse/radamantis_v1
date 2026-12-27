@@ -72,3 +72,7 @@ Recordatorios y plantillas de automatización arrancan apagados en todos los ten
 
 - `npx vitest run test/crm.test.ts test/whatsapp-compliance.test.ts` usa D1 real vía Miniflare con todas las migraciones.
 - En local: `wrangler d1 migrations apply radamantis --local`, `wrangler dev --test-scheduled` y `curl "localhost:8787/__scheduled?cron=*+*+*+*+*"` para forzar el minuto.
+
+## WhatsApp por QR (prueba, no oficial)
+
+Canal `whatsapp_qr`: vincula el teléfono como WhatsApp Web mediante el gateway de `gateway/` (Baileys). Va contra los términos de WhatsApp; solo para probar con un número sin importancia. Las llaves se generan en `/admin` → Plataforma y el QR se escanea en Conectores de cada cliente; la consola del cliente solo ve la tarjeta cuando ya está conectado. Usa la misma `policy` que WhatsApp oficial (ventana de 24 h, promociones con permiso) y no tiene plantillas, así que el CRM nunca escribe en frío por este canal. Avisos firmados en `/webhook/whatsapp-qr`. Detalle en `gateway/README.md`.

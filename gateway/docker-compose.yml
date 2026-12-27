@@ -1,0 +1,53 @@
+# Gateway de WhatsApp por QR. Ningún servicio publica puertos: el gateway solo
+# se alcanza por el túnel de Cloudflare.
+#   docker compose up -d --build
+# COMPOSE_PROFILES en .env elige el túnel: "rapido" (sin dominio) o "fijo".
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wa
+      POSTGRES_DB: wa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wa -d wa"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  gateway:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://wa:${POSTGRES_PASSWORD}@postgres:5432/wa
+      QUICK_TUNNEL_METRICS_URL: http://tunel-rapido:2000
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Túnel rápido: no necesita dominio ni cuenta. La dirección cambia al
+  # reiniciar y el gateway se la avisa sola al Worker.
+  tunel-rapido:
+    image: cloudflare/cloudflared:latest
+    profiles: ["rapido"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://gateway:3000
+    depends_on:
+      - gateway
+
+  # Túnel con nombre (Zero Trust, Networks, Tunnels): dirección fija en tu
+  # dominio. Pon TUNNEL_TOKEN y PUBLIC_URL en .env.
+  tunel-fijo:
+    image: cloudflare/cloudflared:latest
+    profiles: ["fijo"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:-falta-TUNNEL_TOKEN}
+    depends_on:
+      - gateway
+
+volumes:
+  pgdata:

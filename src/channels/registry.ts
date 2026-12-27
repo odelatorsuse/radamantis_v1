@@ -3,6 +3,7 @@ import { instagramChannelProvider } from "./instagram";
 import { telegramChannelProvider } from "./telegram";
 import { webChannelProvider } from "./web";
 import { whatsappChannelProvider } from "./whatsapp";
+import { whatsappQrChannelProvider } from "./whatsappQr";
 import type { ChannelProvider } from "./provider";
 
 // Registro de canales soportados — agregar un canal nuevo (WhatsApp) es
@@ -15,6 +16,7 @@ const PROVIDERS: Record<string, ChannelProvider> = {
   [facebookChannelProvider.channel]: facebookChannelProvider,
   [instagramChannelProvider.channel]: instagramChannelProvider,
   [whatsappChannelProvider.channel]: whatsappChannelProvider,
+  [whatsappQrChannelProvider.channel]: whatsappQrChannelProvider,
 };
 
 export function getChannelProvider(channel: string): ChannelProvider | null {

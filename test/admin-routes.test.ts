@@ -553,6 +553,7 @@ describe("adminApp channels/supported (Etapa 10 — multi-canal)", () => {
         { channel: "facebook", displayName: "Facebook Messenger" },
         { channel: "instagram", displayName: "Instagram" },
         { channel: "whatsapp", displayName: "WhatsApp" },
+        { channel: "whatsapp_qr", displayName: "WhatsApp por QR (prueba)" },
       ],
     });
   });

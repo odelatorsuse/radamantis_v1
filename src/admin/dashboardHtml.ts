@@ -736,6 +736,13 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       </form>
       <p id="platformSettingsMsg"></p>
     </div>
+
+    <!-- WhatsApp por QR (prueba, no oficial): ver public/ui/whatsapp-qr.js -->
+    <h2 class="section-title">
+      <span style="width:16px;height:16px;display:inline-flex;vertical-align:-3px;margin-right:2px" id="waQrPlatformIcon"></span>
+      WhatsApp por QR (prueba, no oficial)
+    </h2>
+    <div class="panel" id="waQrPlatform"></div>
   </section>
 
   <!-- Tab: Backlog (solo rol admin) — Agencia: tablero Kanban de
@@ -805,6 +812,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
 
 <script src="/ui/channel-icons.js"></script>
 <script src="/crm/wa-guide.js"></script>
+<script src="/ui/whatsapp-qr.js"></script>
 <script>
 (function () {
   var STORAGE_KEY = "radamantisAdminKey";
@@ -1268,6 +1276,9 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
       document.getElementById("platformWhatsappConfigId").value = data.metaWhatsappConfigId || "";
       document.getElementById("platformPagesConfigId").value = data.metaPagesConfigId || "";
       document.getElementById("kapsoApiKey").placeholder = data.kapsoReady ? "Guardada. Pega otra para cambiarla" : "Pega tu llave";
+    }).then(function () {
+      document.getElementById("waQrPlatformIcon").innerHTML = window.RadIcons.whatsapp_qr;
+      window.RadWaQr.platform(document.getElementById("waQrPlatform"), { api: api });
     });
   }
 
@@ -2240,9 +2251,12 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         { key: "accessToken", label: "Tu System User Access Token", placeholder: "token de tu Business Manager", hint: "El mismo token para todos tus clientes — se genera una sola vez en tu propio Business Manager." },
       ],
     },
+    // Prueba no oficial: vincula el teléfono como WhatsApp Web, con el
+    // gateway propio (carpeta gateway/). Distinto del enlace oficial de arriba.
+    whatsapp_qr: { name: "WhatsApp por QR (prueba)", qr: true, fields: [] },
   };
 
-  var CHANNEL_ORDER = ["telegram", "web", "facebook", "instagram", "whatsapp"];
+  var CHANNEL_ORDER = ["telegram", "web", "facebook", "instagram", "whatsapp", "whatsapp_qr"];
   var selectedChannel = "telegram";
   var connectedChannels = []; // del bot abierto
 
@@ -2267,6 +2281,26 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
     container.innerHTML = "";
     var cfg = CHANNEL_CONFIG[selectedChannel];
     var submitBtn = document.querySelector("#channelForm button[type=submit]");
+
+    if (cfg.qr) {
+      submitBtn.style.display = "none";
+      var qrTenant = currentDetailTenantId;
+      window.RadWaQr.connector(container, {
+        api: api,
+        tenantId: qrTenant,
+        isCurrent: function (id) { return id === currentDetailTenantId && selectedChannel === "whatsapp_qr"; },
+        onConnected: function () {
+          Promise.resolve(openTenantDetail(qrTenant)).then(function () {
+            if (qrTenant !== currentDetailTenantId) return;
+            selectedChannel = "whatsapp_qr";
+            renderConnectorGrid();
+            renderChannelFields();
+          });
+          loadTenants();
+        },
+      });
+      return;
+    }
 
     // Agencia (conectores Facebook/Instagram, autoservicio real): en vez de
     // pedir Page ID/token a mano, un botón abre el login real de Facebook

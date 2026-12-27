@@ -18,6 +18,7 @@ import { estimateCloudflareCostUsd } from "../cloudflareCosts";
 import { createTenantUser, deleteTenantUser, getTenantUserByEmail, listTenantUsers, setStaffMembers } from "../client/repository";
 import { createImpersonationToken } from "../client/session";
 import { createConnectLink } from "../connectLink";
+import { whatsappQrAdmin } from "./whatsappQrRoutes";
 import { runColdLeadSweep } from "../coldLeads";
 import { runAutoResumeSweep } from "../handoffAutoResume";
 import { runDailyReportSweep } from "../dailyReport";
@@ -110,6 +111,9 @@ const requireAdmin: MiddlewareHandler<{ Bindings: Env; Variables: Variables }> =
   if (c.get("role") !== "admin") return c.json({ error: "Esta acción requiere rol admin" }, 403);
   await next();
 };
+
+// WhatsApp por QR (prueba, no oficial): ver ./whatsappQrRoutes.ts.
+adminApp.route("/", whatsappQrAdmin);
 
 adminApp.get("/tenants", async (c) => {
   const tenants = await listTenants(c.env.DB);

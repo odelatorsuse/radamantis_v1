@@ -37,8 +37,10 @@ export async function listChannelCards(db: D1Database, tenantId: string): Promis
     getPlatformSettings(db),
   ]);
   const metaReady = Boolean(platform.metaAppId && platform.metaAppSecret);
-  return listSupportedChannels().map((p) => {
+  return listSupportedChannels().flatMap((p) => {
     const row = results.find((r) => r.channel === p.channel);
+    // La prueba por QR solo aparece en la consola cuando ya está conectada.
+    if (p.connect.kind === "qr" && !row) return [];
     const { kind, steps, fields } = p.connect;
     return {
       channel: p.channel,
@@ -48,7 +50,7 @@ export async function listChannelCards(db: D1Database, tenantId: string): Promis
       problem: row?.last_error ?? null,
       connectedAt: row?.created_at ?? null,
       kind,
-      available: kind === "fields" || (metaReady && (kind !== "whatsapp_signup" || Boolean(platform.metaWhatsappConfigId))),
+      available: kind === "fields" || (kind !== "qr" && metaReady && (kind !== "whatsapp_signup" || Boolean(platform.metaWhatsappConfigId))),
       steps,
       fields,
     };

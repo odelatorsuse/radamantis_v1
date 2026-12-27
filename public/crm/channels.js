@@ -11,8 +11,9 @@
     facebook: "Contesta Messenger en la Página de tu negocio.",
     telegram: "Un bot con el nombre de tu negocio. Gratis y sin trámites.",
     web: "Una burbuja de chat en tu página.",
+    whatsapp_qr: "Prueba por QR, no es la conexión oficial de Meta. Si se cae, tu proveedor la vuelve a conectar.",
   };
-  const ORDER = ["whatsapp", "instagram", "facebook", "telegram", "web"];
+  const ORDER = ["whatsapp", "whatsapp_qr", "instagram", "facebook", "telegram", "web"];
   let state = null;
 
   async function load() {
@@ -49,7 +50,7 @@
           { class: "c-row", style: "margin-top:auto" },
           c.channel !== "web" && button("Probar conexión", () => check(c), "btn-secondary c-small"),
           c.channel === "whatsapp" && /PIN|activar el número/i.test(c.problem || "") && button("Escribir PIN", () => askPin(), "btn-primary c-small"),
-          c.problem && c.channel !== "whatsapp" && button("Volver a conectar", () => connect(c), "btn-primary c-small"),
+          c.problem && c.channel !== "whatsapp" && c.kind !== "qr" && button("Volver a conectar", () => connect(c), "btn-primary c-small"),
           button("Desconectar", () => disconnect(c), "btn-secondary c-small"),
         ),
       );

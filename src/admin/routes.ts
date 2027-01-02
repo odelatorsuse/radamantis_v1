@@ -28,7 +28,7 @@ import { upsertPadelSettings } from "../padelCategories";
 import { createBacklogItem, deleteBacklogItem, listBacklogItems, updateBacklogItem, type BacklogStatus } from "../backlog";
 import { MIN_RELEVANCE_SCORE } from "../prompts";
 import { ingestKbDocs, listKbDocuments, type KbDocInput } from "../rag/kb";
-import { getTenantSettings, upsertTenantSettings } from "../tenants";
+import { getChannelExternalId, getTenantSettings, upsertTenantSettings } from "../tenants";
 import { getToolCallCounts30d } from "../toolCalls";
 import { FOCUS_VERTICALS, getVerticalTemplate, listVerticalTemplates } from "../verticals/registry";
 import {
@@ -227,6 +227,17 @@ adminApp.put("/tenants/:id/channels/:channel", requireAdmin, async (c) => {
   const origin = new URL(c.req.url).origin;
   const { webhookRegistered, webhookError } = await registerChannelWebhook(origin, channel, body.externalId, c.env.TELEGRAM_WEBHOOK_SECRET);
   return c.json({ ok: true, webhookRegistered, ...(webhookError ? { webhookError } : {}) });
+});
+
+// «Mostrar» en el panel: solo admin y queda registrado quién lo vio.
+adminApp.get("/tenants/:id/channels/:channel/secret", requireAdmin, async (c) => {
+  const tenantId = c.req.param("id");
+  const channel = c.req.param("channel");
+  if (channel === "whatsapp_qr") return c.json({ error: "Esta línea no tiene token que mostrar" }, 400);
+  const externalId = await getChannelExternalId(c.env.DB, tenantId, channel);
+  if (!externalId) return c.json({ error: "Canal no encontrado" }, 404);
+  await logAdminAction(c.env.DB, { tenantId, actor: c.get("actor"), action: "reveal_channel_token", details: { channel } });
+  return c.json({ externalId });
 });
 
 adminApp.post("/tenants/:id/kb", async (c) => {

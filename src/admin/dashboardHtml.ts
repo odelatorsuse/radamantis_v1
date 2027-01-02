@@ -1574,7 +1574,7 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
           routeKeyInput.disabled = !isAdmin();
         }
         var tokenInput = document.createElement("input");
-        tokenInput.type = "text";
+        tokenInput.type = ch.external_id_masked ? "password" : "text";
         tokenInput.style.flex = "1";
         // El servidor solo manda el final del token (es secreto): el campo
         // queda vacío y sirve para pegar uno nuevo.
@@ -1596,6 +1596,27 @@ export const DASHBOARD_HTML = `<!DOCTYPE html>
         // La línea por QR la maneja el gateway: no hay token que pegar.
         if (ch.channel === "whatsapp_qr") { tokenInput.style.display = "none"; channelsList.appendChild(row); return; }
         if (!isAdmin()) { channelsList.appendChild(row); return; }
+        if (ch.external_id_masked) {
+          var revealBtn = document.createElement("button");
+          revealBtn.type = "button";
+          revealBtn.className = "secondary";
+          revealBtn.textContent = "Mostrar";
+          revealBtn.onclick = function () {
+            if (tokenInput.type === "text") {
+              tokenInput.type = "password";
+              revealBtn.textContent = "Mostrar";
+              return;
+            }
+            var reveal = function () { tokenInput.type = "text"; revealBtn.textContent = "Ocultar"; };
+            if (tokenInput.value) { reveal(); return; }
+            revealBtn.disabled = true;
+            api("/tenants/" + tenantId + "/channels/" + ch.channel + "/secret")
+              .then(function (data) { tokenInput.value = data.externalId; reveal(); })
+              .catch(function (err) { var m = document.getElementById("channelUpdateError"); m.className = "error"; m.textContent = err.message; })
+              .then(function () { revealBtn.disabled = false; });
+          };
+          row.appendChild(revealBtn);
+        }
         var updateBtn = document.createElement("button");
         updateBtn.type = "submit";
         updateBtn.className = "secondary";

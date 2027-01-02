@@ -28,7 +28,7 @@ import { upsertPadelSettings } from "../padelCategories";
 import { createBacklogItem, deleteBacklogItem, listBacklogItems, updateBacklogItem, type BacklogStatus } from "../backlog";
 import { MIN_RELEVANCE_SCORE } from "../prompts";
 import { ingestKbDocs, listKbDocuments, type KbDocInput } from "../rag/kb";
-import { getTenantSettings, upsertTenantSettings } from "../tenants";
+import { getChannelExternalId, getTenantSettings, upsertTenantSettings } from "../tenants";
 import { getToolCallCounts30d } from "../toolCalls";
 import { FOCUS_VERTICALS, getVerticalTemplate, listVerticalTemplates } from "../verticals/registry";
 import {
@@ -229,6 +229,17 @@ adminApp.put("/tenants/:id/channels/:channel", requireAdmin, async (c) => {
   return c.json({ ok: true, webhookRegistered, ...(webhookError ? { webhookError } : {}) });
 });
 
+// «Mostrar» en el panel: solo admin y queda registrado quién lo vio.
+adminApp.get("/tenants/:id/channels/:channel/secret", requireAdmin, async (c) => {
+  const tenantId = c.req.param("id");
+  const channel = c.req.param("channel");
+  if (channel === "whatsapp_qr") return c.json({ error: "Esta línea no tiene token que mostrar" }, 400);
+  const externalId = await getChannelExternalId(c.env.DB, tenantId, channel);
+  if (!externalId) return c.json({ error: "Canal no encontrado" }, 404);
+  await logAdminAction(c.env.DB, { tenantId, actor: c.get("actor"), action: "reveal_channel_token", details: { channel } });
+  return c.json({ externalId });
+});
+
 adminApp.post("/tenants/:id/kb", async (c) => {
   const tenantId = c.req.param("id");
   const body = await c.req.json<{ docs?: KbDocInput[] }>();
@@ -243,8 +254,16 @@ adminApp.post("/tenants/:id/kb", async (c) => {
 adminApp.get("/tenants/:id", async (c) => {
   const detail = await getTenantDetail(c.env.DB, c.req.param("id"));
   if (!detail) return c.json({ error: "Tenant no encontrado" }, 404);
-  return c.json({ tenant: detail });
+  return c.json({ tenant: { ...detail, channels: detail.channels.map(maskChannelBinding) } });
 });
+
+// El token de un canal es secreto: el panel solo recibe el final para
+// reconocerlo. El sitio web guarda un dominio, que sí se muestra.
+export function maskChannelBinding<T extends { channel: string; external_id: string }>(ch: T): T & { external_id_masked: boolean } {
+  if (ch.channel === "web") return { ...ch, external_id_masked: false };
+  const tail = ch.external_id.length > 12 ? ch.external_id.slice(-4) : "";
+  return { ...ch, external_id: tail ? `…${tail}` : "", external_id_masked: true };
+}
 
 // Agencia ("Flujo"): radiografía real del pipeline de ESTE tenant —
 // nunca datos inventados. Cada campo sale de una fuente real: el

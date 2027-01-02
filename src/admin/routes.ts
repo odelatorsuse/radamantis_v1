@@ -243,8 +243,16 @@ adminApp.post("/tenants/:id/kb", async (c) => {
 adminApp.get("/tenants/:id", async (c) => {
   const detail = await getTenantDetail(c.env.DB, c.req.param("id"));
   if (!detail) return c.json({ error: "Tenant no encontrado" }, 404);
-  return c.json({ tenant: detail });
+  return c.json({ tenant: { ...detail, channels: detail.channels.map(maskChannelBinding) } });
 });
+
+// El token de un canal es secreto: el panel solo recibe el final para
+// reconocerlo. El sitio web guarda un dominio, que sí se muestra.
+export function maskChannelBinding<T extends { channel: string; external_id: string }>(ch: T): T & { external_id_masked: boolean } {
+  if (ch.channel === "web") return { ...ch, external_id_masked: false };
+  const tail = ch.external_id.length > 12 ? ch.external_id.slice(-4) : "";
+  return { ...ch, external_id: tail ? `…${tail}` : "", external_id_masked: true };
+}
 
 // Agencia ("Flujo"): radiografía real del pipeline de ESTE tenant —
 // nunca datos inventados. Cada campo sale de una fuente real: el

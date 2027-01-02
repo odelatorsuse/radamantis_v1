@@ -55,8 +55,17 @@ export async function callGateway<T>(ref: Pick<QrGatewayRef, "url" | "apiKey">, 
     throw new QrGatewayError("No hubo respuesta del gateway de WhatsApp por QR. ¿Está encendida la computadora que lo corre?", 503);
   }
   const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok) throw new QrGatewayError(data?.error ?? `El gateway respondió ${res.status}`, res.status);
+  if (!res.ok) throw new QrGatewayError(data?.error ?? gatewayStatusMessage(res.status), res.status);
   return data as T;
+}
+
+// 502-504 y 530 los pone Cloudflare cuando el túnel no llega a la
+// computadora del gateway: casi siempre está apagada, dormida o sin Docker.
+export function gatewayStatusMessage(status: number): string {
+  if (status === 530 || (status >= 502 && status <= 504)) {
+    return "No se pudo llegar al gateway de WhatsApp por QR. Revisa que la computadora que lo corre esté encendida, despierta y con Docker abierto; al volver se conecta solo en un minuto.";
+  }
+  return `El gateway respondió ${status}`;
 }
 
 const session = (sessionId: string) => `/sessions/${encodeURIComponent(sessionId)}`;

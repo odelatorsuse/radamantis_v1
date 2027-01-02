@@ -3,6 +3,12 @@
 export const GRAPH_API_VERSION = "v25.0";
 export const GRAPH_URL = `https://graph.facebook.com/${GRAPH_API_VERSION}`;
 
+// Un número conectado por Kapso usa las mismas rutas de Meta, pero en su
+// dirección (solo v24.0) y con su llave. El prefijo del token lo distingue.
+const KAPSO_GRAPH_URL = "https://api.kapso.ai/meta/whatsapp/v24.0";
+export const KAPSO_TOKEN_PREFIX = "kapso:";
+export const kapsoKeyOf = (token: string | null): string | null => (token?.startsWith(KAPSO_TOKEN_PREFIX) ? token.slice(KAPSO_TOKEN_PREFIX.length) : null);
+
 // Errores que el dueño del negocio sí puede resolver, en su idioma. El resto
 // se muestra con el mensaje original de Meta.
 const ERROR_TEXT: Record<number, string> = {
@@ -43,22 +49,24 @@ export class GraphError extends Error {
 }
 
 interface GraphErrorBody {
-  error?: { message?: string; code?: number; error_user_msg?: string; error_data?: { details?: string } };
+  // Los errores propios de Kapso son un texto; los de Meta, un objeto.
+  error?: string | { message?: string; code?: number; error_user_msg?: string; error_data?: { details?: string } };
 }
 
 // token va siempre en el encabezado, nunca en la URL.
 export async function graph<T>(path: string, token: string | null, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await fetch(`${GRAPH_URL}${path}`, {
+  const kapsoKey = kapsoKeyOf(token);
+  const res = await fetch(`${kapsoKey ? KAPSO_GRAPH_URL : GRAPH_URL}${path}`, {
     method: init.method ?? "GET",
     headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(kapsoKey ? { "X-API-Key": kapsoKey } : token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
     },
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
   });
   const data = (await res.json().catch(() => null)) as (T & GraphErrorBody) | null;
   if (!res.ok || !data || data.error) {
-    const err = data?.error;
+    const err: Exclude<GraphErrorBody["error"], string> = typeof data?.error === "string" ? { message: data.error } : data?.error;
     const detail = err?.error_user_msg ?? err?.error_data?.details ?? err?.message ?? `Meta respondió ${res.status}`;
     throw new GraphError(graphErrorText(err?.code, detail), err?.code, res.status);
   }

@@ -1,4 +1,6 @@
-import { getPlatformSettings } from "../platformSettings";
+import { getPlatformSettings, whatsappRoute } from "../platformSettings";
+import { getChannelExternalId } from "../tenants";
+import { createKapsoSetupLink, fillKapsoKey, KAPSO_MARK, listKapsoNumbers } from "./kapso";
 import { getChannelProvider, listSupportedChannels } from "./registry";
 import { ConnectionError, type ChannelField, type PreparedConnection } from "./provider";
 import { buildWhatsAppExternalId, parseWhatsAppExternalId } from "./whatsapp";
@@ -37,6 +39,7 @@ export async function listChannelCards(db: D1Database, tenantId: string): Promis
     getPlatformSettings(db),
   ]);
   const metaReady = Boolean(platform.metaAppId && platform.metaAppSecret);
+  const whatsappReady = whatsappRoute(platform) !== null;
   return listSupportedChannels().flatMap((p) => {
     const row = results.find((r) => r.channel === p.channel);
     // La prueba por QR solo aparece en la consola cuando ya está conectada.
@@ -50,7 +53,7 @@ export async function listChannelCards(db: D1Database, tenantId: string): Promis
       problem: row?.last_error ?? null,
       connectedAt: row?.created_at ?? null,
       kind,
-      available: kind === "fields" || (kind !== "qr" && metaReady && (kind !== "whatsapp_signup" || Boolean(platform.metaWhatsappConfigId))),
+      available: kind === "fields" || (kind === "whatsapp_signup" ? whatsappReady : kind !== "qr" && metaReady),
       steps,
       fields,
     };
@@ -111,11 +114,11 @@ export async function connectWithFields(
 }
 
 export async function disconnect(db: D1Database, tenantId: string, channel: string): Promise<boolean> {
-  const row = await db.prepare("SELECT external_id FROM channel_bindings WHERE tenant_id = ? AND channel = ?").bind(tenantId, channel).first<{ external_id: string }>();
-  if (!row) return false;
+  const externalId = await getChannelExternalId(db, tenantId, channel);
+  if (!externalId) return false;
   await db.prepare("DELETE FROM channel_bindings WHERE tenant_id = ? AND channel = ?").bind(tenantId, channel).run();
   try {
-    await getChannelProvider(channel)?.unregisterWebhook?.(row.external_id);
+    await getChannelProvider(channel)?.unregisterWebhook?.(externalId);
   } catch (err) {
     // Con el token ya revocado no hay nada que avisar al proveedor.
     console.error(`No se pudo avisar a ${channel} de la desconexión:`, err);
@@ -186,6 +189,32 @@ export async function registerWhatsAppNumber(db: D1Database, tenantId: string, p
   }
   await db.prepare("UPDATE channel_bindings SET pin = ?, last_error = NULL WHERE tenant_id = ? AND channel = 'whatsapp'").bind(pin, tenantId).run();
   return { problem: null };
+}
+
+// --- WhatsApp por Kapso --------------------------------------------------
+
+async function kapsoSettings(db: D1Database): Promise<{ apiKey: string; secret: string }> {
+  const { kapsoApiKey, kapsoWebhookSecret } = await getPlatformSettings(db);
+  if (!kapsoApiKey || !kapsoWebhookSecret) throw new ConnectionError("Falta configurar la conexión de WhatsApp. Avísale a tu proveedor");
+  return { apiKey: kapsoApiKey, secret: kapsoWebhookSecret };
+}
+
+export async function startKapsoConnection(db: D1Database, tenant: { id: string; name: string }, returnUrl: string): Promise<string> {
+  const { apiKey } = await kapsoSettings(db);
+  const row = await db.prepare("SELECT route_key FROM channel_bindings WHERE tenant_id = ? AND channel = 'whatsapp'").bind(tenant.id).first<{ route_key: string | null }>();
+  return createKapsoSetupLink(apiKey, tenant, returnUrl, row?.route_key ?? undefined);
+}
+
+// Se pregunta a Kapso qué número quedó conectado; lo que traiga la URL de
+// regreso no se cree. null = todavía ninguno.
+export async function finishKapsoConnection(db: D1Database, tenantId: string, origin: string): Promise<ConnectOutcome | null> {
+  const { apiKey, secret } = await kapsoSettings(db);
+  const phone = (await listKapsoNumbers(apiKey, tenantId)).find((n) => !n.status || n.status === "CONNECTED");
+  if (!phone) return null;
+  const externalId = buildWhatsAppExternalId({ phoneNumberId: phone.phone_number_id, accessToken: KAPSO_MARK, wabaId: phone.business_account_id });
+  const label = phoneLabel(phone);
+  await saveConnection(db, tenantId, "whatsapp", { externalId, routeKey: phone.phone_number_id, label });
+  return { label, problem: await subscribe(db, tenantId, "whatsapp", fillKapsoKey(externalId, apiKey), origin, secret) };
 }
 
 // --- Facebook e Instagram ------------------------------------------------

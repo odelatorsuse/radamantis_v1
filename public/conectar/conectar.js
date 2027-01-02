@@ -3,7 +3,11 @@
 (function () {
   "use strict";
   const app = document.getElementById("app");
-  const token = location.hash.slice(1);
+  // Al volver de Kapso la dirección ya no trae el token: se recupera de aquí.
+  const KEY = "radamantisConectar";
+  const back = new URLSearchParams(location.search);
+  const returning = back.has("status") || back.has("error_code");
+  const token = location.hash.slice(1) || (returning && localStorage.getItem(KEY)) || "";
 
   function h(tag, props, ...children) {
     const el = document.createElement(tag);
@@ -78,6 +82,7 @@
 
   function ready(problem) {
     const message = typeof problem === "string" ? problem : null;
+    if (info.via === "kapso") return readyKapso(message);
     const connect = h("button", { type: "button", class: "main" }, "Conectar mi WhatsApp");
     connect.disabled = true;
     // La ventana solo abre si el SDK ya está cargado cuando se toca el botón.
@@ -111,16 +116,96 @@
         ]),
         h("p", { class: "muted" }, "Si abriste esta página en una computadora, en lugar del código puedes escanear el QR con tu teléfono."),
       ),
-      h("details", {},
-        h("summary", {}, "Qué cambia en tu WhatsApp"),
-        list("ul", "", [
-          "Se cierran WhatsApp Web y otros dispositivos vinculados. Los puedes volver a vincular.",
-          "Tus listas de difusión quedan solo para consulta.",
-          "Grupos y llamadas siguen igual, solo en tu teléfono.",
-          "Abre WhatsApp Business al menos una vez por semana. Si pasa unas dos semanas cerrada, se desconecta.",
+      whatChanges(),
+      h("button", { type: "button", class: "link", onClick: whichApp }, "Volver"),
+    );
+  }
+
+  const whatChanges = () =>
+    h("details", {},
+      h("summary", {}, "Qué cambia en tu WhatsApp"),
+      list("ul", "", [
+        "Se cierran WhatsApp Web y otros dispositivos vinculados. Los puedes volver a vincular.",
+        "Tus listas de difusión quedan solo para consulta.",
+        "Grupos y llamadas siguen igual, solo en tu teléfono.",
+        "Abre WhatsApp Business al menos una vez por semana. Si pasa unas dos semanas cerrada, se desconecta.",
+      ]),
+    );
+
+  // Kapso, el intermediario, hace la conexión en su propia página y regresa aquí.
+  function readyKapso(message) {
+    const onPhone = matchMedia("(pointer: coarse)").matches;
+    const copy = h("button", { type: "button", class: "main", onClick: async () => {
+      await navigator.clipboard.writeText(`${location.origin}/conectar/#${token}`);
+      copy.textContent = "Enlace copiado";
+    } }, "Copiar enlace para abrirlo en la computadora");
+    const connect = h("button", { type: "button", ...(onPhone ? {} : { class: "main" }) }, onPhone ? "Continuar en este teléfono" : "Conectar mi WhatsApp");
+    connect.addEventListener("click", async () => {
+      connect.disabled = true;
+      connect.textContent = "Abriendo…";
+      try {
+        const { url } = await api("/kapso", {});
+        localStorage.setItem(KEY, token);
+        location.href = url;
+      } catch (err) {
+        readyKapso(err.message);
+      }
+    });
+    show(
+      business(),
+      h("h1", {}, onPhone ? "Termina en una computadora" : "Todo listo para conectar"),
+      message && h("p", { class: "note bad", role: "alert" }, message),
+      onPhone && h("p", {}, "Al final hay que escanear un código con este teléfono, así que necesitas otra pantalla."),
+      !onPhone && h("p", {}, "Ten a la mano el teléfono con tu WhatsApp Business, actualizado, y tu cuenta de Facebook."),
+      h("p", { class: "note" }, "En cuanto termines, el asistente contesta los mensajes nuevos de ese número, también los personales."),
+      onPhone && copy,
+      connect,
+      h("section", { class: "card" },
+        h("h2", {}, "Qué vas a hacer"),
+        list("ol", "steps", [
+          "Se abre la página de Kapso, la empresa que conecta tu número con nosotros.",
+          "Entra con tu Facebook y confirma los datos de tu negocio.",
+          "Escribe tu número de WhatsApp Business.",
+          "Escanea el código con WhatsApp Business en tu teléfono y espera a volver aquí.",
         ]),
       ),
+      whatChanges(),
       h("button", { type: "button", class: "link", onClick: whichApp }, "Volver"),
+    );
+  }
+
+  const KAPSO_ERRORS = {
+    facebook_auth_failed: "No se terminó de entrar con Facebook. Inténtalo de nuevo.",
+    phone_verification_failed: "No se pudo confirmar tu número. Revisa que esté en WhatsApp Business e inténtalo de nuevo.",
+    waba_limit_reached: "Tu Facebook ya tiene el máximo de cuentas de WhatsApp. Avísale a quien te dio el enlace.",
+  };
+
+  // Kapso puede tardar unos segundos en mostrar el número recién conectado.
+  async function finishKapso(tries) {
+    for (let i = 0; i < tries; i += 1) {
+      if (i) await new Promise((resolve) => setTimeout(resolve, 3000));
+      const result = await api("/kapso/finish", {});
+      if (!result.pending) return result;
+    }
+    return null;
+  }
+
+  async function backFromKapso() {
+    history.replaceState(null, "", `/conectar/#${token}`);
+    const code = back.get("error_code");
+    if (code) return readyKapso(KAPSO_ERRORS[code] || "No se terminó la conexión. Inténtalo de nuevo.");
+    show(business(), h("h1", {}, "Terminando la conexión…"), h("p", { class: "muted" }, "Toma unos segundos. No cierres esta página."));
+    const result = await finishKapso(6).catch((err) => ({ failed: err.message }));
+    if (result && !result.failed) {
+      localStorage.removeItem(KEY);
+      return finished(result);
+    }
+    show(
+      business(),
+      h("h1", {}, "Tu número todavía no aparece"),
+      h("p", {}, result ? result.failed : "A veces tarda un par de minutos."),
+      h("button", { type: "button", class: "main", onClick: backFromKapso }, "Volver a revisar"),
+      h("button", { type: "button", class: "link", onClick: () => readyKapso() }, "Empezar otra vez"),
     );
   }
 
@@ -145,6 +230,12 @@
     }
     if (info.connected && !info.problem) return finished(info);
     if (!info.available) return stopped("Aún no está listo", "Tu proveedor todavía está activando la conexión con Meta. Vuelve a abrir este enlace más tarde.");
+    if (info.via === "kapso") {
+      if (returning) return backFromKapso();
+      // Quien conectó pero no regresó aquí solo tiene que volver a abrir el enlace.
+      const done = !info.connected && (await finishKapso(1).catch(() => null));
+      if (done) return finished(done);
+    }
     if (insideSocialApp) return openElsewhere();
     whichApp();
   }

@@ -1,5 +1,7 @@
 import { DEFAULT_BUSINESS_HOURS, parseBusinessHours, type WeeklyBusinessHours } from "./calendar/businessHours";
+import { fillKapsoKey, usesKapso } from "./channels/kapso";
 import { parseCustomHandoffKeywords } from "./handoff";
+import { getPlatformSettings } from "./platformSettings";
 
 export interface ResolvedTenant {
   tenantId: string;
@@ -135,7 +137,10 @@ export async function getChannelExternalId(db: D1Database, tenantId: string, cha
     .prepare("SELECT external_id FROM channel_bindings WHERE tenant_id = ? AND channel = ?")
     .bind(tenantId, channel)
     .first<{ external_id: string }>();
-  return row?.external_id ?? null;
+  if (!row) return null;
+  if (channel !== "whatsapp" || !usesKapso(row.external_id)) return row.external_id;
+  const { kapsoApiKey } = await getPlatformSettings(db);
+  return fillKapsoKey(row.external_id, kapsoApiKey ?? "");
 }
 
 // Widget de sitio web: el visitante ya trae el tenantId en la URL (viene
